@@ -1,0 +1,15 @@
+{
+ "task": "mortality",
+ "model": "codeattn_no_attnpool",
+ "seed": 42,
+ "epochs": 5,
+ "train_seconds": 152,
+ "val_auroc": 0.8554,
+ "val_auprc": 0.3665,
+ "params": 759553,
+ "param_mb": 2.9,
+ "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "infer_seconds": 1.64,
+ "test_auroc": 0.867,
+ "test_auprc": 0.3895
+}

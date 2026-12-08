@@ -1,0 +1,15 @@
+model,perturbation,auroc,auprc
+rnn,none,0.8639,0.4157
+rnn,drop_10%,0.8679,0.3982
+rnn,drop_30%,0.8439,0.36
+rnn,drop_50%,0.836,0.2928
+rnn,drop_all_conditions,0.8718,0.3996
+rnn,drop_all_procedures,0.8371,0.3825
+rnn,drop_all_drugs,0.7664,0.1896
+codeattn,none,0.8686,0.3891
+codeattn,drop_10%,0.865,0.3654
+codeattn,drop_30%,0.8523,0.3174
+codeattn,drop_50%,0.8284,0.2135
+codeattn,drop_all_conditions,0.8753,0.3424
+codeattn,drop_all_procedures,0.8509,0.3827
+codeattn,drop_all_drugs,0.7377,0.1218

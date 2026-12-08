@@ -1,0 +1,104 @@
+C:\dev\DataMiningProject\.venv\Lib\site-packages\pyhealth\tasks\cardiology_detect.py:3: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Generating samples for in_hospital_mortality_fn:   0%|          | 0/49993 [00:00<?, ?it/s]Generating samples for in_hospital_mortality_fn:  19%|#8        | 9495/49993 [00:00<00:00, 94675.16it/s]Generating samples for in_hospital_mortality_fn:  38%|###7      | 18963/49993 [00:00<00:00, 90849.78it/s]Generating samples for in_hospital_mortality_fn:  56%|#####6    | 28059/49993 [00:00<00:00, 75123.02it/s]Generating samples for in_hospital_mortality_fn:  72%|#######2  | 36098/49993 [00:00<00:00, 76837.76it/s]Generating samples for in_hospital_mortality_fn:  88%|########8 | 44037/49993 [00:00<00:00, 77434.27it/s]Generating samples for in_hospital_mortality_fn: 100%|##########| 49993/49993 [00:00<00:00, 80472.04it/s]
+[split] train=36011 test=4500
+RNN(
+  (embeddings): ModuleDict(
+    (conditions): Embedding(5623, 128, padding_idx=0)
+    (procedures): Embedding(1726, 128, padding_idx=0)
+    (drugs): Embedding(3737, 128, padding_idx=0)
+  )
+  (linear_layers): ModuleDict()
+  (rnn): ModuleDict(
+    (conditions): RNNLayer(
+      (dropout_layer): Dropout(p=0.5, inplace=False)
+      (rnn): GRU(128, 128, batch_first=True)
+    )
+    (procedures): RNNLayer(
+      (dropout_layer): Dropout(p=0.5, inplace=False)
+      (rnn): GRU(128, 128, batch_first=True)
+    )
+    (drugs): RNNLayer(
+      (dropout_layer): Dropout(p=0.5, inplace=False)
+      (rnn): GRU(128, 128, batch_first=True)
+    )
+  )
+  (fc): Linear(in_features=384, out_features=1, bias=True)
+)
+Metrics: ['roc_auc', 'pr_auc']
+Device: cpu
+
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  17%|#6        | 12/71 [00:00<00:00, 113.90it/s]Evaluation:  35%|###5      | 25/71 [00:00<00:00, 118.18it/s]Evaluation:  52%|#####2    | 37/71 [00:00<00:00, 100.66it/s]Evaluation:  69%|######9   | 49/71 [00:00<00:00, 105.84it/s]Evaluation:  86%|########5 | 61/71 [00:00<00:00, 109.72it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 112.80it/s]
+{'model': 'rnn', 'perturbation': 'none', 'auroc': 0.8639, 'auprc': 0.4157}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  20%|#9        | 14/71 [00:00<00:00, 133.28it/s]Evaluation:  39%|###9      | 28/71 [00:00<00:00, 128.02it/s]Evaluation:  59%|#####9    | 42/71 [00:00<00:00, 131.31it/s]Evaluation:  79%|#######8  | 56/71 [00:00<00:00, 134.43it/s]Evaluation:  99%|#########8| 70/71 [00:00<00:00, 136.00it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 135.00it/s]
+{'model': 'rnn', 'perturbation': 'drop_10%', 'auroc': 0.8679, 'auprc': 0.3982}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  28%|##8       | 20/71 [00:00<00:00, 177.08it/s]Evaluation:  55%|#####4    | 39/71 [00:00<00:00, 180.97it/s]Evaluation:  82%|########1 | 58/71 [00:00<00:00, 169.69it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 169.92it/s]
+{'model': 'rnn', 'perturbation': 'drop_30%', 'auroc': 0.8439, 'auprc': 0.36}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  21%|##1       | 15/71 [00:00<00:00, 149.45it/s]Evaluation:  45%|####5     | 32/71 [00:00<00:00, 159.26it/s]Evaluation:  70%|#######   | 50/71 [00:00<00:00, 168.26it/s]Evaluation:  94%|#########4| 67/71 [00:00<00:00, 168.87it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 169.00it/s]
+{'model': 'rnn', 'perturbation': 'drop_50%', 'auroc': 0.836, 'auprc': 0.2928}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  20%|#9        | 14/71 [00:00<00:00, 133.43it/s]Evaluation:  39%|###9      | 28/71 [00:00<00:00, 133.40it/s]Evaluation:  62%|######1   | 44/71 [00:00<00:00, 141.59it/s]Evaluation:  85%|########4 | 60/71 [00:00<00:00, 148.26it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 149.25it/s]
+{'model': 'rnn', 'perturbation': 'drop_all_conditions', 'auroc': 0.8718, 'auprc': 0.3996}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  20%|#9        | 14/71 [00:00<00:00, 135.80it/s]Evaluation:  39%|###9      | 28/71 [00:00<00:00, 136.14it/s]Evaluation:  59%|#####9    | 42/71 [00:00<00:00, 134.92it/s]Evaluation:  79%|#######8  | 56/71 [00:00<00:00, 134.45it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 138.01it/s]
+{'model': 'rnn', 'perturbation': 'drop_all_procedures', 'auroc': 0.8371, 'auprc': 0.3825}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  34%|###3      | 24/71 [00:00<00:00, 220.14it/s]Evaluation:  66%|######6   | 47/71 [00:00<00:00, 219.09it/s]Evaluation:  97%|#########7| 69/71 [00:00<00:00, 215.30it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 217.26it/s]
+{'model': 'rnn', 'perturbation': 'drop_all_drugs', 'auroc': 0.7664, 'auprc': 0.1896}
+CodeAttention(
+  (embeddings): ModuleDict(
+    (conditions): Embedding(5623, 64, padding_idx=0)
+    (procedures): Embedding(1726, 64, padding_idx=0)
+    (drugs): Embedding(3737, 64, padding_idx=0)
+  )
+  (encoder): TransformerEncoder(
+    (layers): ModuleList(
+      (0): TransformerEncoderLayer(
+        (self_attn): MultiheadAttention(
+          (out_proj): NonDynamicallyQuantizableLinear(in_features=64, out_features=64, bias=True)
+        )
+        (linear1): Linear(in_features=64, out_features=256, bias=True)
+        (dropout): Dropout(p=0.0, inplace=False)
+        (linear2): Linear(in_features=256, out_features=64, bias=True)
+        (norm1): LayerNorm((64,), eps=1e-05, elementwise_affine=True, bias=True)
+        (norm2): LayerNorm((64,), eps=1e-05, elementwise_affine=True, bias=True)
+        (dropout1): Dropout(p=0.0, inplace=False)
+        (dropout2): Dropout(p=0.0, inplace=False)
+      )
+    )
+  )
+  (score): Linear(in_features=64, out_features=1, bias=True)
+  (dropout): Dropout(p=0.1, inplace=False)
+  (fc): Linear(in_features=64, out_features=1, bias=True)
+)
+Metrics: ['roc_auc', 'pr_auc']
+Device: cpu
+
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:   8%|8         | 6/71 [00:00<00:01, 53.21it/s]Evaluation:  17%|#6        | 12/71 [00:00<00:01, 55.09it/s]Evaluation:  25%|##5       | 18/71 [00:00<00:01, 52.52it/s]Evaluation:  34%|###3      | 24/71 [00:00<00:00, 53.16it/s]Evaluation:  42%|####2     | 30/71 [00:00<00:00, 51.81it/s]Evaluation:  51%|#####     | 36/71 [00:00<00:00, 53.42it/s]Evaluation:  59%|#####9    | 42/71 [00:00<00:00, 52.84it/s]Evaluation:  68%|######7   | 48/71 [00:00<00:00, 53.20it/s]Evaluation:  76%|#######6  | 54/71 [00:01<00:00, 53.54it/s]Evaluation:  85%|########4 | 60/71 [00:01<00:00, 53.34it/s]Evaluation:  93%|#########2| 66/71 [00:01<00:00, 54.56it/s]Evaluation: 100%|##########| 71/71 [00:01<00:00, 54.44it/s]
+{'model': 'codeattn', 'perturbation': 'none', 'auroc': 0.8686, 'auprc': 0.3891}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:   8%|8         | 6/71 [00:00<00:01, 54.01it/s]Evaluation:  17%|#6        | 12/71 [00:00<00:01, 55.11it/s]Evaluation:  25%|##5       | 18/71 [00:00<00:00, 54.83it/s]Evaluation:  34%|###3      | 24/71 [00:00<00:00, 55.11it/s]Evaluation:  42%|####2     | 30/71 [00:00<00:00, 55.65it/s]Evaluation:  52%|#####2    | 37/71 [00:00<00:00, 57.80it/s]Evaluation:  61%|######    | 43/71 [00:00<00:00, 56.38it/s]Evaluation:  69%|######9   | 49/71 [00:00<00:00, 56.02it/s]Evaluation:  77%|#######7  | 55/71 [00:00<00:00, 56.05it/s]Evaluation:  86%|########5 | 61/71 [00:01<00:00, 57.10it/s]Evaluation:  94%|#########4| 67/71 [00:01<00:00, 57.07it/s]Evaluation: 100%|##########| 71/71 [00:01<00:00, 57.00it/s]
+{'model': 'codeattn', 'perturbation': 'drop_10%', 'auroc': 0.865, 'auprc': 0.3654}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:   8%|8         | 6/71 [00:00<00:01, 53.34it/s]Evaluation:  21%|##1       | 15/71 [00:00<00:00, 66.74it/s]Evaluation:  31%|###       | 22/71 [00:00<00:00, 65.54it/s]Evaluation:  41%|####      | 29/71 [00:00<00:00, 63.18it/s]Evaluation:  52%|#####2    | 37/71 [00:00<00:00, 66.75it/s]Evaluation:  62%|######1   | 44/71 [00:00<00:00, 64.69it/s]Evaluation:  72%|#######1  | 51/71 [00:00<00:00, 65.36it/s]Evaluation:  82%|########1 | 58/71 [00:00<00:00, 66.16it/s]Evaluation:  92%|#########1| 65/71 [00:01<00:00, 65.34it/s]Evaluation: 100%|##########| 71/71 [00:01<00:00, 65.74it/s]
+{'model': 'codeattn', 'perturbation': 'drop_30%', 'auroc': 0.8523, 'auprc': 0.3174}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  14%|#4        | 10/71 [00:00<00:00, 97.09it/s]Evaluation:  28%|##8       | 20/71 [00:00<00:00, 90.90it/s]Evaluation:  42%|####2     | 30/71 [00:00<00:00, 90.58it/s]Evaluation:  56%|#####6    | 40/71 [00:00<00:00, 93.06it/s]Evaluation:  70%|#######   | 50/71 [00:00<00:00, 91.90it/s]Evaluation:  85%|########4 | 60/71 [00:00<00:00, 90.58it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 95.79it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 93.56it/s]
+{'model': 'codeattn', 'perturbation': 'drop_50%', 'auroc': 0.8284, 'auprc': 0.2135}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:   7%|7         | 5/71 [00:00<00:01, 43.82it/s]Evaluation:  15%|#5        | 11/71 [00:00<00:01, 47.23it/s]Evaluation:  23%|##2       | 16/71 [00:00<00:01, 46.97it/s]Evaluation:  30%|##9       | 21/71 [00:00<00:01, 46.33it/s]Evaluation:  37%|###6      | 26/71 [00:00<00:00, 45.46it/s]Evaluation:  44%|####3     | 31/71 [00:00<00:00, 44.79it/s]Evaluation:  52%|#####2    | 37/71 [00:00<00:00, 46.71it/s]Evaluation:  59%|#####9    | 42/71 [00:00<00:00, 46.31it/s]Evaluation:  66%|######6   | 47/71 [00:01<00:00, 45.23it/s]Evaluation:  73%|#######3  | 52/71 [00:01<00:00, 44.55it/s]Evaluation:  80%|########  | 57/71 [00:01<00:00, 44.29it/s]Evaluation:  87%|########7 | 62/71 [00:01<00:00, 43.28it/s]Evaluation:  94%|#########4| 67/71 [00:01<00:00, 43.94it/s]Evaluation: 100%|##########| 71/71 [00:01<00:00, 45.43it/s]
+{'model': 'codeattn', 'perturbation': 'drop_all_conditions', 'auroc': 0.8753, 'auprc': 0.3424}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:   4%|4         | 3/71 [00:00<00:02, 29.69it/s]Evaluation:  11%|#1        | 8/71 [00:00<00:01, 39.65it/s]Evaluation:  18%|#8        | 13/71 [00:00<00:01, 42.24it/s]Evaluation:  25%|##5       | 18/71 [00:00<00:01, 42.99it/s]Evaluation:  32%|###2      | 23/71 [00:00<00:01, 42.10it/s]Evaluation:  39%|###9      | 28/71 [00:00<00:01, 41.22it/s]Evaluation:  46%|####6     | 33/71 [00:00<00:00, 42.26it/s]Evaluation:  54%|#####3    | 38/71 [00:00<00:00, 43.17it/s]Evaluation:  61%|######    | 43/71 [00:01<00:00, 43.51it/s]Evaluation:  68%|######7   | 48/71 [00:01<00:00, 43.55it/s]Evaluation:  75%|#######4  | 53/71 [00:01<00:00, 43.59it/s]Evaluation:  82%|########1 | 58/71 [00:01<00:00, 43.67it/s]Evaluation:  89%|########8 | 63/71 [00:01<00:00, 43.73it/s]Evaluation:  96%|#########5| 68/71 [00:01<00:00, 44.22it/s]Evaluation: 100%|##########| 71/71 [00:01<00:00, 43.48it/s]
+{'model': 'codeattn', 'perturbation': 'drop_all_procedures', 'auroc': 0.8509, 'auprc': 0.3827}
+Evaluation:   0%|          | 0/71 [00:00<?, ?it/s]Evaluation:  23%|##2       | 16/71 [00:00<00:00, 150.64it/s]Evaluation:  45%|####5     | 32/71 [00:00<00:00, 148.25it/s]Evaluation:  70%|#######   | 50/71 [00:00<00:00, 151.16it/s]Evaluation:  96%|#########5| 68/71 [00:00<00:00, 155.71it/s]Evaluation: 100%|##########| 71/71 [00:00<00:00, 154.90it/s]
+{'model': 'codeattn', 'perturbation': 'drop_all_drugs', 'auroc': 0.7377, 'auprc': 0.1218}
+
+Rule: each code type keeps at least 1 code per sample; a fully dropped type becomes ['<unk>'] because the RNN crashes on empty visits.
+model       perturbation               auroc   auprc
+rnn         none                      0.8639  0.4157
+rnn         drop_10%                  0.8679  0.3982
+rnn         drop_30%                  0.8439  0.3600
+rnn         drop_50%                  0.8360  0.2928
+rnn         drop_all_conditions       0.8718  0.3996
+rnn         drop_all_procedures       0.8371  0.3825
+rnn         drop_all_drugs            0.7664  0.1896
+codeattn    none                      0.8686  0.3891
+codeattn    drop_10%                  0.8650  0.3654
+codeattn    drop_30%                  0.8523  0.3174
+codeattn    drop_50%                  0.8284  0.2135
+codeattn    drop_all_conditions       0.8753  0.3424
+codeattn    drop_all_procedures       0.8509  0.3827
+codeattn    drop_all_drugs            0.7377  0.1218

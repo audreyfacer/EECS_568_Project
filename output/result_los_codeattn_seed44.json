@@ -1,0 +1,15 @@
+{
+ "task": "los",
+ "model": "codeattn",
+ "seed": 44,
+ "epochs": 5,
+ "train_seconds": 155,
+ "val_auroc": 0.5788,
+ "val_auprc": 0.2433,
+ "params": 759618,
+ "param_mb": 2.9,
+ "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "infer_seconds": 1.62,
+ "test_auroc": 0.5896,
+ "test_auprc": 0.2792
+}

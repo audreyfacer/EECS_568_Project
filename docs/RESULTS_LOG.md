@@ -127,3 +127,93 @@ Variants for Table 2:
 - `codeattn_classweight`: renamed from `codeattn_no_classweight`, because class weighting is now *added* to the full model rather than removed.
 
 The method is **0.013 val AUROC below the RNN** on seed 42. This is expected to carry over to test. It is flagged as a question for the user.
+
+## 2026-12-08: Wave 3, final runs (`scripts/run_all.py`, test split, seeds 42/43/44)
+
+- All 21 runs ran on this machine, one after another, with nothing else on the CPU.
+- Cohort: every `stdout.txt` shows 45,006 samples and the split 36,011 / 4,495 / 4,500. Mortality has 1,858 positives (4.13%) and LOS 9,423 (20.94%). There is no cohort WARNING.
+- Reproduction: the seed-42 RNN reproduces the Wave 0 local reference exactly (0.8639 / 0.4157).
+- The method's seed-42 val AUROC (0.8572) matches tuning diagnostic I (0.8573).
+
+### Table 1 (test, mean ± std over 3 seeds)
+
+| Model | Mortality AUROC | Mortality AUPRC | LOS AUROC | LOS AUPRC |
+|---|---|---|---|---|
+| RNN | 0.865 ± 0.008 | 0.414 ± 0.013 | 0.598 ± 0.007 | 0.289 ± 0.005 |
+| CodeAttention | 0.866 ± 0.007 | 0.401 ± 0.015 | 0.593 ± 0.003 | 0.280 ± 0.003 |
+| Δ | +0.001 | −0.013 | −0.006 | −0.008 |
+
+### Table 2 (mortality, test)
+
+| Variant | AUROC | AUPRC |
+|---|---|---|
+| Full (codeattn) | 0.866 ± 0.007 | 0.401 ± 0.015 |
+| − self-attention | 0.837 ± 0.023 | 0.271 ± 0.012 |
+| − attention pooling (masked mean) | 0.857 ± 0.010 | 0.388 ± 0.002 |
+| + class weighting | 0.855 ± 0.011 | 0.338 ± 0.048 |
+
+### Per-seed test results (AUROC / AUPRC)
+
+| Run | 42 | 43 | 44 |
+|---|---|---|---|
+| mortality rnn | 0.8639 / 0.4157 | 0.8575 / 0.4264 | 0.8732 / 0.4004 |
+| mortality codeattn | 0.8686 / 0.3891 | 0.8584 / 0.4177 | 0.8715 / 0.3969 |
+| mortality no_selfattn | 0.8107 / 0.2573 | 0.8461 / 0.2755 | 0.8538 / 0.2808 |
+| mortality no_attnpool | 0.8670 / 0.3895 | 0.8479 / 0.3861 | 0.8548 / 0.3896 |
+| mortality classweight | 0.8626 / 0.3628 | 0.8414 / 0.2823 | 0.8597 / 0.3677 |
+| los rnn | 0.5936 / 0.2845 | 0.6061 / 0.2941 | 0.5956 / 0.2874 |
+| los codeattn | 0.5955 / 0.2783 | 0.5924 / 0.2832 | 0.5896 / 0.2792 |
+
+### Cost (mean over seeds; CPU Intel64 Family 6 Model 154, 12 cores, no GPU)
+
+| Task | Model | Params | Param MB | Epochs | Train s | Test infer s |
+|---|---|---|---|---|---|---|
+| mortality | rnn | 1,716,609 | 6.55 | 10 | 162.7 | 0.78 |
+| mortality | codeattn | 759,618 | 2.90 | 5 | 155.0 | 1.65 |
+| mortality | codeattn_no_selfattn | 709,634 | 2.71 | 5 | 38.3 | 0.54 |
+| mortality | codeattn_no_attnpool | 759,553 | 2.90 | 5 | 152.7 | 1.65 |
+| mortality | codeattn_classweight | 759,618 | 2.90 | 5 | 155.3 | 1.72 |
+| los | rnn | 1,716,609 | 6.55 | 10 | 149.7 | 0.72 |
+| los | codeattn | 759,618 | 2.90 | 5 | 154.3 | 1.66 |
+
+### Reading the results
+
+- **Mortality:** CodeAttention ties the RNN on AUROC (+0.001, well inside one std of 0.007-0.008) and is 0.013 lower on AUPRC. The improvement over the baseline is not significant.
+- **Ablations:** self-attention is the component that matters. Removing it costs 0.029 AUROC and 0.130 AUPRC. Attention pooling adds a little (+0.009 AUROC, +0.013 AUPRC). Class weighting hurts, most of all AUPRC (−0.063), and makes it unstable (std 0.048).
+- **LOS:** a null result, as expected (Δ −0.006 AUROC).
+- **Cost:** CodeAttention has 2.3× fewer parameters (64-d embeddings). Per epoch it trains about 2× slower than the RNN, and it is 2× slower at inference, but it trains for half as many epochs.
+- AUPRC differs a lot across platforms (Mac and Windows differ by 0.04 on the same RNN run). All numbers here come from one machine.
+
+## 2026-12-08: Wave 3, extra credit (mortality, seed 42 checkpoints, test split)
+
+### X1: robustness (`output/robustness/`)
+
+Codes are dropped at test time with a fixed RNG (seed 0). Each code type keeps at least 1 code. A fully dropped type becomes `<unk>`, so this measures distribution shift, not true absence.
+
+| Perturbation | RNN AUROC / AUPRC | CodeAttention AUROC / AUPRC |
+|---|---|---|
+| none | 0.8639 / 0.4157 | 0.8686 / 0.3891 |
+| drop 10% | 0.8679 / 0.3982 | 0.8650 / 0.3654 |
+| drop 30% | 0.8439 / 0.3600 | 0.8523 / 0.3174 |
+| drop 50% | 0.8360 / 0.2928 | 0.8284 / 0.2135 |
+| all diagnoses dropped | 0.8718 / 0.3996 | 0.8753 / 0.3424 |
+| all procedures dropped | 0.8371 / 0.3825 | 0.8509 / 0.3827 |
+| all drugs dropped | 0.7664 / 0.1896 | 0.7377 / 0.1218 |
+
+- **Drugs carry the most signal for both models.** Removing them costs about 0.10-0.13 AUROC and halves AUPRC or worse.
+- **Diagnoses add almost nothing.** Dropping them leaves AUROC unchanged or slightly higher.
+- **CodeAttention loses AUPRC faster under random drops:** −0.176 at 50%, against −0.123 for the RNN. Its AUROC holds better at 30%.
+- **One draw only:** a single RNG draw on one seed. Treat differences under 0.01 as noise.
+
+### X2: attention pooling weights (`output/interpret/interpret.md`)
+
+- Test split: 4,500 admissions, 193 deaths. Codes are ranked by mean pooling weight in the admissions that contain them, with a minimum of 20 admissions.
+- **Deaths:** several of the top codes are clinically plausible markers of dying in hospital:
+  - diagnoses 99592 (severe sepsis), 0389 (septicemia), 78552 (septic shock), 2762 (acidosis);
+  - procedures 9671 (mechanical ventilation) and 3891 (arterial catheterization).
+- **Survivors:** some high-acuity codes rank high too (78551 cardiogenic shock, 42820 systolic heart failure). Attention marks codes as important for the prediction, but it is not a death signal on its own.
+- **Confident errors:**
+  - False positives attend to acute markers (acidosis 2762, arterial line 3891).
+  - Confident false negatives (p < 0.002) are short admissions whose codes look routine (e.g. 6 codes: tobacco use disorder 3051, anemia 2859).
+  - Codes alone cannot flag these deaths.
+- **Caveat:** attention weights are not causal attributions. The report should say "attended", not "caused".
