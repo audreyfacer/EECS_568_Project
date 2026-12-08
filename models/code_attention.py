@@ -21,11 +21,13 @@ class CodeAttention(BaseModel):
         use_attn_pool: bool = True,
         use_class_weight: bool = False,
         pos_weight: float = None,
+        max_codes: int = None,
         **kwargs
     ):
         super().__init__(dataset=dataset, feature_keys=feature_keys, label_key=label_key, mode=mode)
         self.use_self_attn = use_self_attn
         self.use_attn_pool = use_attn_pool
+        self.max_codes = max_codes
         assert not use_class_weight or pos_weight is not None, "use_class_weight needs pos_weight"
         self.pos_weight = pos_weight if use_class_weight else None
         self.feat_tokenizers = self.get_feature_tokenizers()
@@ -36,7 +38,7 @@ class CodeAttention(BaseModel):
                 d_model=embedding_dim,
                 nhead=num_heads,
                 dim_feedforward=4 * embedding_dim,
-                dropout=dropout,
+                dropout=0.0,
                 batch_first=True,
             )
             self.encoder = nn.TransformerEncoder(layer, num_layers=num_layers, enable_nested_tensor=False)
@@ -48,12 +50,19 @@ class CodeAttention(BaseModel):
     def forward(self, **kwargs) -> Dict[str, torch.Tensor]:
         embs, pads = [], []
         for key in self.feature_keys:
-            x = self.feat_tokenizers[key].batch_encode_3d(kwargs[key])
-            x = torch.tensor(x, dtype=torch.long, device=self.device).flatten(1)
-            embs.append(self.embeddings[key](x))
-            pads.append(x == 0)
+            ids = self.feat_tokenizers[key].batch_encode_3d(kwargs[key])
+            ids = torch.tensor(ids, dtype=torch.long, device=self.device).flatten(1)
+            embs.append(self.embeddings[key](ids))
+            pads.append(ids == 0)
         x = torch.cat(embs, dim=1)
         pad = torch.cat(pads, dim=1)
+        order = pad.long().argsort(dim=1, stable=True)
+        width = int((~pad).sum(dim=1).max())
+        if self.max_codes:
+            width = min(width, self.max_codes)
+        order = order[:, :width]
+        x = x.gather(1, order.unsqueeze(-1).expand(-1, -1, x.shape[-1]))
+        pad = pad.gather(1, order)
         if self.use_self_attn:
             x = self.encoder(x, src_key_padding_mask=pad)
         if self.use_attn_pool:
@@ -102,20 +111,29 @@ if __name__ == "__main__":
         m = CodeAttention(ds, keys, "label", "binary", embedding_dim=16, num_heads=2,
                           use_self_attn=sa, use_attn_pool=ap, use_class_weight=cw, pos_weight=5.0)
         out = m(**batch)
-        T = 3 + 2 + 4
+        T = 7
         assert out["attn"].shape == (4, T)
         assert out["y_prob"].shape == (4, 1) and out["y_true"].shape == (4, 1) and out["logit"].shape == (4, 1)
         assert ((out["y_prob"] >= 0) & (out["y_prob"] <= 1)).all()
         assert torch.allclose(out["attn"].sum(1), torch.ones(4))
         lengths = [6, 4, 7, 3]
         for i, n in enumerate(lengths):
-            assert (out["attn"][i] > 0).sum() == n
+            assert (out["attn"][i, :n] > 0).all() and (out["attn"][i, n:] == 0).all()
         out["loss"].backward()
         print(f"self_attn={sa} attn_pool={ap} class_weight={cw} loss={out['loss'].item():.4f} ok")
+    for i in range(4):
+        one = {k: v[i:i + 1] for k, v in batch.items()}
+        m.eval()
+        with torch.no_grad():
+            solo = m(**one)["y_prob"]
+            both = m(**batch)["y_prob"][i]
+        assert torch.allclose(solo[0], both, atol=1e-5)
     torch.manual_seed(0)
     a = CodeAttention(ds, keys, "label", "binary", embedding_dim=16, num_heads=2)
     torch.manual_seed(0)
     b = CodeAttention(ds, keys, "label", "binary", embedding_dim=16, num_heads=2, use_class_weight=True, pos_weight=5.0)
     a.eval(); b.eval()
     assert a(**batch)["loss"].item() != b(**batch)["loss"].item()
+    c = CodeAttention(ds, keys, "label", "binary", embedding_dim=16, num_heads=2, max_codes=3)
+    assert c(**batch)["attn"].shape == (4, 3)
     print("all checks passed")

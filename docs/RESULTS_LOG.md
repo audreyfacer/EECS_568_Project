@@ -27,3 +27,26 @@ The unchanged script ran on this Windows machine (CPU, 12 cores): `--task mortal
 - The same code and seed give different numbers on the two platforms. AUPRC differs by 0.04, a sign that it is volatile at a 4% positive rate.
 - Decision: every final number, the RNN included, is rerun on this machine by `run_all`. The Mac JSONs are not mixed into the tables.
 - Timing: the first data load took 366 s while the PyHealth cache was being built. Training took 328 s, slowed by other jobs on the CPU, so it is not a cost-table number.
+
+## 2026-12-07: Wave 2, compute cost of self-attention
+
+- One full-data codeattn run (10 epochs, batch 64, emb 128, 1 layer) takes about 9 min per epoch on this CPU, about 90 min per run. The RNN takes about 5 min.
+- Per training step on dev data:
+
+  | Model | Seconds per step |
+  |---|---|
+  | RNN | 0.06 |
+  | codeattn, with self-attention | 0.67 |
+  | codeattn, without self-attention | 0.02 |
+
+- Cause: each code type was padded separately to the batch maximum. A batch was therefore about (max diagnoses + max procedures + max drugs) ≈ 250 tokens long.
+- Codes per admission, with no duplicates within an admission:
+
+  | Type | Mean | p95 | Max |
+  |---|---|---|---|
+  | Diagnoses | 9.6 | 18 | 63 |
+  | Procedures | 3.7 | 9 | 35 |
+  | Drugs | 29.2 | 85 | 284 |
+
+- Fix: pack each admission's codes before padding, so the batch length becomes the longest admission in the batch. The model computes the same thing, because padding is masked.
+- Data note: the drug codes in this dataset are NDC codes, not ATC as `REQUIREMENTS.md` says.

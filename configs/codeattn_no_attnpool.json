@@ -11,6 +11,7 @@
     "dropout": 0.1,
     "use_self_attn": true,
     "use_attn_pool": false,
-    "use_class_weight": true
+    "use_class_weight": true,
+    "max_codes": 128
   }
 }
