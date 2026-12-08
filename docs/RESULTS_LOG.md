@@ -50,3 +50,25 @@ The unchanged script ran on this Windows machine (CPU, 12 cores): `--task mortal
 
 - Fix: pack each admission's codes before padding, so the batch length becomes the longest admission in the batch. The model computes the same thing, because padding is masked.
 - Data note: the drug codes in this dataset are NDC codes, not ATC as `REQUIREMENTS.md` says.
+
+## 2026-12-07: Wave 2, making codeattn affordable
+
+Profiling showed that dropout mask generation (`aten::bernoulli_`) took 42% of the encoder's step time on CPU.
+
+Cost changes:
+- Codes are packed per admission before padding. This saves about 10%, because one long admission still sets the batch width.
+- **Token cap `max_codes=128`:** an admission's codes are taken in the order diagnoses, procedures, drugs and cut after 128, so only trailing drugs are lost. This truncates 2.44% of admissions; the share would be 7.33% at a cap of 96 and 21.1% at 64.
+  - Total codes per admission: mean 42.6, p95 108, p99 156, max 352.
+  - `PROJECTPLAN.md` allowed a cap ("Cap tokens per admission if needed and report the cap").
+  - The RNN still sees every code. The report must say so.
+- **No dropout inside the Transformer layer.** Measured on one encoder layer (batch 64, 128 tokens): 0.45 s per step, against 0.20 s without dropout. The `dropout` hyperparameter now applies only before the output layer.
+- Per-step cost on full-data batches, before turning off encoder dropout (batch 64, 10 threads, CPU idle):
+
+  | Embedding | No cap | Cap 128 | Cap 96 |
+  |---|---|---|---|
+  | 128 | 0.79 s | 0.50 s | 0.36 s |
+  | 64 | 0.64 s | 0.37 s | 0.22 s |
+
+Tuning:
+- The first M3 run (embedding 128, encoder dropout 0.1, no cap) was stopped after 2 epochs. Its val AUROC was 0.8415 after epoch 0 and 0.8505 after epoch 1.
+- The grid is reduced to 4 runs, a half-fraction of emb {64,128} × layers {1,2} × lr {1e-3,5e-4}, with dropout 0.1. Two run at a time with 5 threads each; selection is on val AUROC.

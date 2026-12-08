@@ -62,7 +62,7 @@ def main():
             kwargs["pos_weight"] = float((len(train_ds) - n_pos) / n_pos)
         set_seed(args.seed)
         model = MODELS[cfg["model"]](dataset=sample_dataset, feature_keys=TYPES, label_key="label", mode="binary", **kwargs)
-        trainer = Trainer(model=model, metrics=["roc_auc", "pr_auc"])
+        trainer = Trainer(model=model, metrics=["roc_auc", "pr_auc"], enable_logging=False)
         trainer.load_ckpt(os.path.join(args.ckpt_dir, f"mortality_{name}_seed{args.seed}", "best.ckpt"))
         for label, kw in scenarios:
             data = perturb(test_samples, np.random.default_rng(0), **kw)
