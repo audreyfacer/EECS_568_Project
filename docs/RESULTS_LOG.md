@@ -217,3 +217,38 @@ Codes are dropped at test time with a fixed RNG (seed 0). Each code type keeps a
   - Confident false negatives (p < 0.002) are short admissions whose codes look routine (e.g. 6 codes: tobacco use disorder 3051, anemia 2859).
   - Codes alone cannot flag these deaths.
 - **Caveat:** attention weights are not causal attributions. The report should say "attended", not "caused".
+
+## 2026-12-08: Round 2, Steps A and B for CodeAttention v2 (`docs/UPDATEDPLAN.md`, mortality, validation only)
+
+Up to 3 runs at a time on 4 threads each, so `train_seconds` are not clean.
+
+Step A changes one setting at a time on seed 42. The reference R is the full model with drugs first (F1), `max_codes` 96 (F2) and 3 epochs (F6); counts, weight decay and code dropout are off.
+
+| Run | Change | val AUROC | val AUPRC | Kept? |
+|---|---|---|---|---|
+| R | reference | 0.8553 | 0.3804 | reference |
+| cap 64 | `max_codes` 64 | 0.8493 | 0.3808 | no (AUROC −0.006) |
+| +counts (F3) | `use_counts` | 0.8468 | 0.3826 | no (AUROC −0.0085) |
+| +wd 1e-4 (F4) | `weight_decay` 1e-4 | 0.8528 | 0.4008 | **yes** (AUPRC +0.020, AUROC −0.0025) |
+| +wd 1e-3 | `weight_decay` 1e-3 | 0.8324 | 0.3373 | no |
+| +code dropout 0.1 (F5) | on top of wd 1e-4 | 0.8541 | 0.3951 | no (AUPRC −0.0057) |
+| +code dropout 0.2 | on top of wd 1e-4 | 0.8538 | 0.3880 | no |
+| RETAIN | `--model retain`, 10 epochs | 0.8260 | 0.3463 | report only; still improving at epoch 9, 791 s |
+
+**Step B** runs the frozen config (R + wd 1e-4) on 3 seeds:
+
+| | Seed 42 | Seed 43 | Seed 44 | Mean val AUROC | Mean val AUPRC |
+|---|---|---|---|---|---|
+| CodeAttention v2 | 0.8528 / 0.4008 | 0.8714 / 0.3950 | 0.8678 / 0.3920 | 0.8640 | 0.3959 |
+| RNN (Wave 3 JSONs) | 0.8701 / 0.4084 | 0.8690 / 0.4210 | 0.8689 / 0.4027 | 0.8693 | 0.4107 |
+
+**FAIL:** CodeAttention v2 is below the RNN on both mean val AUROC (−0.005) and AUPRC (−0.015).
+
+**Overfitting:**
+- R overfits by epoch 2. Train loss falls 0.1195 → 0.1032 while val loss rises 0.1205 → 0.1230 and val AUPRC falls 0.398 → 0.380.
+- With wd 1e-4, val loss falls every epoch on all 3 seeds. The train/val loss gap at epoch 2 is 0.001-0.007, against 0.020 without weight decay.
+- With only 3 epochs, this may just mean training stopped before the peak.
+
+**Frozen CodeAttention v2:** emb 64, 1 layer, 4 heads, dropout 0.1, lr 1e-3, weight decay 1e-4, 3 epochs, `max_codes` 96, drugs first, no counts, no code dropout. `codeattn_no_counts` is therefore identical to the full config.
+
+**Next:** the FM bag-of-codes fallback (UPDATEDPLAN section 7), as the user approved in advance.
