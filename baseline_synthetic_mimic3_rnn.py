@@ -13,6 +13,7 @@ import os
 import sys
 import argparse
 import json
+import platform
 import time
 
 import torch
@@ -20,8 +21,9 @@ from pyhealth.datasets import MIMIC3Dataset, get_dataloader, split_by_patient
 from pyhealth.models import RETAIN, RNN, Transformer
 from pyhealth.trainer import Trainer
 from pyhealth.utils import set_seed
+from models.code_attention import CodeAttention
 
-MODELS = {"rnn": RNN, "retain": RETAIN, "transformer": Transformer}
+MODELS = {"rnn": RNN, "retain": RETAIN, "transformer": Transformer, "codeattn": CodeAttention}
 SPLIT_SEED = 42  # the data split is the same for every run; --seed only changes model init and training
 
 # SHA-256 of the official course files (synthetic_mimic3_eecs568.zip on Canvas)
@@ -102,7 +104,16 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--dev", action="store_true", help="load only a small subset of patients for debugging")
     ap.add_argument("--output", default="./output")
+    ap.add_argument("--config", help="JSON file with name, model, epochs, batch_size, lr, model_kwargs; overrides the flags")
+    ap.add_argument("--no-test", action="store_true", help="skip the test evaluation")
     args = ap.parse_args()
+    cfg = json.load(open(args.config)) if args.config else {}
+    name = cfg.get("name", args.model)
+    model_name = cfg.get("model", args.model)
+    epochs = cfg.get("epochs", args.epochs)
+    batch_size = cfg.get("batch_size", args.batch_size)
+    lr = cfg.get("lr", 1e-3)
+    model_kwargs = dict(cfg.get("model_kwargs", {}))
 
     if args.verify:
         sys.exit(0 if verify(args.root) else 1)
@@ -126,9 +137,9 @@ def main():
     print(f"[task] samples={len(sample_dataset)} positives={n_pos} ({n_pos / len(sample_dataset):.2%})")
 
     train_ds, val_ds, test_ds = split_by_patient(sample_dataset, [0.8, 0.1, 0.1], seed=SPLIT_SEED)
-    train_dl = get_dataloader(train_ds, batch_size=args.batch_size, shuffle=True)
-    val_dl = get_dataloader(val_ds, batch_size=args.batch_size, shuffle=False)
-    test_dl = get_dataloader(test_ds, batch_size=args.batch_size, shuffle=False)
+    train_dl = get_dataloader(train_ds, batch_size=batch_size, shuffle=True)
+    val_dl = get_dataloader(val_ds, batch_size=batch_size, shuffle=False)
+    test_dl = get_dataloader(test_ds, batch_size=batch_size, shuffle=False)
     print(f"[split] train={len(train_ds)} val={len(val_ds)} test={len(test_ds)}")
     got = {"samples": len(sample_dataset), "train": len(train_ds), "val": len(val_ds), "test": len(test_ds)}
     exp_pos = EXPECTED_POSITIVES.get(args.task)
@@ -136,27 +147,40 @@ def main():
         print(f"WARNING: cohort differs from the course specification. expected={EXPECTED} positives={exp_pos} got={got} positives={n_pos}")
 
     # STEP 3: define model
+    if model_kwargs.get("use_class_weight"):
+        n_train_pos = sum(s["label"] for s in train_ds)
+        model_kwargs["pos_weight"] = float((len(train_ds) - n_train_pos) / n_train_pos)
     set_seed(args.seed)
-    model = MODELS[args.model](
+    model = MODELS[model_name](
         dataset=sample_dataset,
         feature_keys=["conditions", "procedures", "drugs"],
         label_key="label",
         mode="binary",
+        **model_kwargs,
     )
-    print(f"[model] {args.model} params={sum(p.numel() for p in model.parameters()):,}")
+    params = sum(p.numel() for p in model.parameters())
+    param_mb = round(sum(p.numel() * p.element_size() for p in model.parameters()) / 2**20, 2)
+    print(f"[model] {name} params={params:,}")
 
     # STEP 4: train (checkpoints and logs go to --output)
-    trainer = Trainer(model=model, metrics=["roc_auc", "pr_auc"], output_path=args.output, exp_name=f"{args.task}_{args.model}")
+    trainer = Trainer(model=model, metrics=["roc_auc", "pr_auc"], output_path=args.output, exp_name=f"{args.task}_{name}_seed{args.seed}")
     t0 = time.time()
-    trainer.train(train_dataloader=train_dl, val_dataloader=val_dl, epochs=args.epochs, monitor="roc_auc")
+    trainer.train(train_dataloader=train_dl, val_dataloader=val_dl, epochs=epochs, monitor="roc_auc", optimizer_params={"lr": lr})
     train_s = time.time() - t0
 
-    # STEP 5: evaluate on the held-out test split
-    metrics = trainer.evaluate(test_dl)
-    result = {"task": args.task, "model": args.model, "seed": args.seed, "epochs": args.epochs, "train_seconds": round(train_s),
-              "test_auroc": round(float(metrics["roc_auc"]), 4), "test_auprc": round(float(metrics["pr_auc"]), 4)}
+    # STEP 5: evaluate the best checkpoint on validation and, unless --no-test, on the held-out test split
+    val = trainer.evaluate(val_dl)
+    result = {"task": args.task, "model": name, "seed": args.seed, "epochs": epochs, "train_seconds": round(train_s),
+              "val_auroc": round(float(val["roc_auc"]), 4), "val_auprc": round(float(val["pr_auc"]), 4),
+              "params": params, "param_mb": param_mb, "cpu": platform.processor()}
+    if not args.no_test:
+        t0 = time.time()
+        metrics = trainer.evaluate(test_dl)
+        result["infer_seconds"] = round(time.time() - t0, 2)
+        result["test_auroc"] = round(float(metrics["roc_auc"]), 4)
+        result["test_auprc"] = round(float(metrics["pr_auc"]), 4)
     print(json.dumps(result, indent=1))
-    with open(f"{args.output}/result_{args.task}_{args.model}_seed{args.seed}.json", "w") as f:
+    with open(f"{args.output}/result_{args.task}_{name}_seed{args.seed}.json", "w") as f:
         json.dump(result, f, indent=1)
 
 

@@ -1,0 +1,16 @@
+{
+  "name": "codeattn",
+  "model": "codeattn",
+  "epochs": 10,
+  "batch_size": 64,
+  "lr": 0.001,
+  "model_kwargs": {
+    "embedding_dim": 128,
+    "num_layers": 1,
+    "num_heads": 4,
+    "dropout": 0.1,
+    "use_self_attn": true,
+    "use_attn_pool": true,
+    "use_class_weight": true
+  }
+}

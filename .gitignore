@@ -20,6 +20,7 @@ checkpoints/
 *.pt
 *.pth
 *.ckpt
+!output/**/best.ckpt
 
 # Experiment outputs
 results/
