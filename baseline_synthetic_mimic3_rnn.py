@@ -113,6 +113,7 @@ def main():
     epochs = cfg.get("epochs", args.epochs)
     batch_size = cfg.get("batch_size", args.batch_size)
     lr = cfg.get("lr", 1e-3)
+    weight_decay = cfg.get("weight_decay", 0.0)
     model_kwargs = dict(cfg.get("model_kwargs", {}))
 
     if args.verify:
@@ -165,12 +166,12 @@ def main():
     # STEP 4: train (checkpoints and logs go to --output)
     trainer = Trainer(model=model, metrics=["roc_auc", "pr_auc"], output_path=args.output, exp_name=f"{args.task}_{name}_seed{args.seed}")
     t0 = time.time()
-    trainer.train(train_dataloader=train_dl, val_dataloader=val_dl, epochs=epochs, monitor="roc_auc", optimizer_params={"lr": lr})
+    trainer.train(train_dataloader=train_dl, val_dataloader=val_dl, epochs=epochs, monitor="roc_auc", optimizer_params={"lr": lr}, weight_decay=weight_decay)
     train_s = time.time() - t0
 
     # STEP 5: evaluate the best checkpoint on validation and, unless --no-test, on the held-out test split
     val = trainer.evaluate(val_dl)
-    result = {"task": args.task, "model": name, "seed": args.seed, "epochs": epochs, "train_seconds": round(train_s),
+    result = {"task": args.task, "model": name, "seed": args.seed, "epochs": epochs, "weight_decay": weight_decay, "train_seconds": round(train_s),
               "val_auroc": round(float(val["roc_auc"]), 4), "val_auprc": round(float(val["pr_auc"]), 4),
               "params": params, "param_mb": param_mb, "cpu": platform.processor()}
     if not args.no_test:

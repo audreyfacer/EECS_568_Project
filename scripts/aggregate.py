@@ -6,7 +6,7 @@ import statistics
 import sys
 from collections import defaultdict
 
-ABL = ["codeattn", "codeattn_no_selfattn", "codeattn_no_attnpool", "codeattn_classweight"]
+ABL = ["codeattn", "codeattn_no_selfattn", "codeattn_no_attnpool", "codeattn_no_counts"]
 
 
 def load(out):

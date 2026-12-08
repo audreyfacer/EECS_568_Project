@@ -1,3 +1,5 @@
+**Deprecated.** Superseded by `docs/UPDATEDPLAN.md` (current method plan) and `docs/RESULTS_LOG.md` (what was built and measured). Agents and readers should disregard this file.
+
 # Project Plan
 
 What we are building, why it should work, and how it is implemented. The task list and order are in `ROADMAP.md`; the rules and grading are in `REQUIREMENTS.md`.

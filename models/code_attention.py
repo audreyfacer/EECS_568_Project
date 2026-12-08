@@ -6,6 +6,9 @@ import torch.nn.functional as F
 from pyhealth.models import BaseModel
 
 
+ORDER = ["drugs", "procedures", "conditions"]
+
+
 class CodeAttention(BaseModel):
     def __init__(
         self,
@@ -22,12 +25,16 @@ class CodeAttention(BaseModel):
         use_class_weight: bool = False,
         pos_weight: float = None,
         max_codes: int = None,
+        use_counts: bool = False,
+        code_dropout: float = 0.0,
         **kwargs
     ):
         super().__init__(dataset=dataset, feature_keys=feature_keys, label_key=label_key, mode=mode)
         self.use_self_attn = use_self_attn
         self.use_attn_pool = use_attn_pool
         self.max_codes = max_codes
+        self.use_counts = use_counts
+        self.code_dropout = code_dropout
         assert not use_class_weight or pos_weight is not None, "use_class_weight needs pos_weight"
         self.pos_weight = pos_weight if use_class_weight else None
         self.feat_tokenizers = self.get_feature_tokenizers()
@@ -45,15 +52,22 @@ class CodeAttention(BaseModel):
         if use_attn_pool:
             self.score = nn.Linear(embedding_dim, 1)
         self.dropout = nn.Dropout(dropout)
-        self.fc = nn.Linear(embedding_dim, self.get_output_size(self.label_tokenizer))
+        self.fc = nn.Linear(embedding_dim + 3 * use_counts, self.get_output_size(self.label_tokenizer))
 
     def forward(self, **kwargs) -> Dict[str, torch.Tensor]:
         embs, pads = [], []
-        for key in self.feature_keys:
+        for key in sorted(self.feature_keys, key=ORDER.index):
             ids = self.feat_tokenizers[key].batch_encode_3d(kwargs[key])
             ids = torch.tensor(ids, dtype=torch.long, device=self.device).flatten(1)
             embs.append(self.embeddings[key](ids))
-            pads.append(ids == 0)
+            pad = ids == 0
+            if self.training and self.code_dropout > 0:
+                valid = ~pad
+                keep = valid & (torch.rand(pad.shape, device=pad.device) >= self.code_dropout)
+                first = valid & (valid.long().cumsum(1) == 1)
+                pad = ~(keep | (first & ~keep.any(1, keepdim=True)))
+            pads.append(pad)
+        counts = torch.stack([(~p).sum(1) for p in pads], dim=1).float().log1p()
         x = torch.cat(embs, dim=1)
         pad = torch.cat(pads, dim=1)
         order = pad.long().argsort(dim=1, stable=True)
@@ -72,6 +86,8 @@ class CodeAttention(BaseModel):
             valid = (~pad).float()
             attn = valid / valid.sum(dim=1, keepdim=True)
         pooled = (attn.unsqueeze(-1) * x).sum(dim=1)
+        if self.use_counts:
+            pooled = torch.cat([pooled, counts], dim=1)
         logits = self.fc(self.dropout(pooled))
         y_true = self.prepare_labels(kwargs[self.label_key], self.label_tokenizer)
         if self.pos_weight is not None:
@@ -91,6 +107,7 @@ class CodeAttention(BaseModel):
 
 if __name__ == "__main__":
     import itertools
+    import math
 
     from pyhealth.datasets import SampleEHRDataset, get_dataloader
 
@@ -136,4 +153,50 @@ if __name__ == "__main__":
     assert a(**batch)["loss"].item() != b(**batch)["loss"].item()
     c = CodeAttention(ds, keys, "label", "binary", embedding_dim=16, num_heads=2, max_codes=3)
     assert c(**batch)["attn"].shape == (4, 3)
+    plain = dict(use_self_attn=False, use_attn_pool=False, embedding_dim=16, num_heads=2)
+    m = CodeAttention(ds, keys, "label", "binary", max_codes=3, **plain).eval()
+
+    def emb(key, toks):
+        ids = torch.tensor(m.feat_tokenizers[key].convert_tokens_to_indices(toks))
+        return m.embeddings[key](ids)
+
+    kept = [[("drugs", ["d1", "d2"]), ("procedures", ["p1"])], None, [("drugs", ["d1", "d2", "d3"])]]
+    with torch.no_grad():
+        logits = m(**batch)["logit"]
+        for i in (0, 2):
+            pooled = torch.cat([emb(k, t) for k, t in kept[i]]).mean(0)
+            assert torch.allclose(m.fc(pooled), logits[i], atol=1e-5)
+    true_counts = torch.tensor([[2, 1, 3], [1, 2, 1], [4, 1, 2], [1, 1, 1]]).float().log1p()
+    for cap in (None, 3):
+        m = CodeAttention(ds, keys, "label", "binary", use_counts=True, max_codes=cap, **plain).eval()
+        for j in range(3):
+            with torch.no_grad():
+                m.fc.weight.zero_()
+                m.fc.bias.zero_()
+                m.fc.weight[0, -3 + j] = 1.0
+                assert torch.allclose(m(**batch)["logit"][:, 0], true_counts[:, j], atol=1e-6)
+    m = CodeAttention(ds, keys, "label", "binary", use_counts=True, code_dropout=0.5, dropout=0.0, **plain)
+    dropped = False
+    for j in range(3):
+        with torch.no_grad():
+            m.fc.weight.zero_()
+            m.fc.bias.zero_()
+            m.fc.weight[0, -3 + j] = 1.0
+        for _ in range(20):
+            m.train()
+            with torch.no_grad():
+                c = m(**batch)["logit"][:, 0]
+            assert (c >= math.log(2) - 1e-6).all() and (c <= true_counts[:, j] + 1e-6).all()
+            dropped |= bool((c < true_counts[:, j] - 1e-6).any())
+    assert dropped
+    torch.manual_seed(0)
+    d0 = CodeAttention(ds, keys, "label", "binary", use_counts=True, code_dropout=0.0, **plain)
+    torch.manual_seed(0)
+    d5 = CodeAttention(ds, keys, "label", "binary", use_counts=True, code_dropout=0.5, **plain)
+    d0.eval(); d5.eval()
+    assert torch.equal(d0(**batch)["logit"], d5(**batch)["logit"])
+    for sa, ap, uc in itertools.product([True, False], repeat=3):
+        m = CodeAttention(ds, keys, "label", "binary", embedding_dim=16, num_heads=2,
+                          use_self_attn=sa, use_attn_pool=ap, use_counts=uc, code_dropout=0.3)
+        m(**batch)["loss"].backward()
     print("all checks passed")

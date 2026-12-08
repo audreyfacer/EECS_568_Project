@@ -1,9 +1,10 @@
 {
   "name": "codeattn_no_attnpool",
   "model": "codeattn",
-  "epochs": 5,
+  "epochs": 3,
   "batch_size": 64,
   "lr": 0.001,
+  "weight_decay": 0.0,
   "model_kwargs": {
     "embedding_dim": 64,
     "num_layers": 1,
@@ -12,6 +13,8 @@
     "use_self_attn": true,
     "use_attn_pool": false,
     "use_class_weight": false,
-    "max_codes": 128
+    "max_codes": 96,
+    "use_counts": false,
+    "code_dropout": 0.0
   }
 }

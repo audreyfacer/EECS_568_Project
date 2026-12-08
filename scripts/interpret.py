@@ -11,7 +11,7 @@ from baseline_synthetic_mimic3_rnn import MODELS, SPLIT_SEED, TASKS
 from pyhealth.datasets import MIMIC3Dataset, get_dataloader, split_by_patient
 from pyhealth.utils import set_seed
 
-KEYS = ["conditions", "procedures", "drugs"]
+KEYS = ["drugs", "procedures", "conditions"]
 MAX_CODES = 512
 MIN_COUNT = 20
 TOP = 15
