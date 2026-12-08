@@ -72,3 +72,58 @@ Cost changes:
 Tuning:
 - The first M3 run (embedding 128, encoder dropout 0.1, no cap) was stopped after 2 epochs. Its val AUROC was 0.8415 after epoch 0 and 0.8505 after epoch 1.
 - The grid is reduced to 4 runs, a half-fraction of emb {64,128} × layers {1,2} × lr {1e-3,5e-4}, with dropout 0.1. Two run at a time with 5 threads each; selection is on val AUROC.
+
+## 2026-12-07: Wave 2, tuning grid (mortality, seed 42, validation only)
+
+4 runs, with 2 running at a time on 5 threads each, so `train_seconds` are not clean cost numbers. Dropout 0.1, 4 heads, `max_codes` 128, 10 epochs, batch 64; selection on val AUROC.
+
+| emb | layers | lr | val AUROC | val AUPRC | best epoch (0-idx) | train s |
+|---|---|---|---|---|---|---|
+| **64** | **1** | **1e-3** | **0.8457** | **0.3756** | 2 | 636 |
+| 128 | 1 | 5e-4 | 0.8447 | 0.3487 | 1 | 1880 |
+| 64 | 2 | 5e-4 | 0.8436 | 0.3679 | 2 | 904 |
+| 128 | 2 | 1e-3 | 0.8399 | 0.3433 | 1 | 3238 |
+| RNN reference | | 1e-3 | 0.8701 | 0.4084 | | |
+
+Val AUROC by epoch for the chosen config: 0.8385, 0.8393, **0.8457**, 0.8189, 0.8203, 0.8161, 0.8192, 0.8241, 0.8179, 0.8128.
+
+- Every config peaks at epoch 1-2 and then overfits; larger models overfit faster.
+- The 4 configs are within 0.006 of each other.
+- The best codeattn is **0.024 val AUROC below the RNN**.
+- Frozen for now: emb 64, 1 layer, lr 1e-3.
+- Next: diagnostic runs on validation (class weighting; pooling that discards the code count) before the final runs.
+
+## 2026-12-07: Wave 2, diagnostics and frozen config (mortality, seed 42, validation only)
+
+Starting point: emb 64, 1 layer, lr 1e-3, `max_codes` 128. Each diagnostic changes one thing.
+
+| Run | Change | Epochs | val AUROC | val AUPRC |
+|---|---|---|---|---|
+| A | no class weight | 3 | 0.8573 | 0.3791 |
+| B | no self-attention (class weight on) | 3 | 0.8482 | 0.3105 |
+| C | no self-attention, no class weight | 3 | 0.8203 | 0.2704 |
+| D | gated sigmoid pooling (keeps code count), no class weight | 5 | 0.8260 | 0.3385 |
+| E | sum pooling, as in the RNN, no class weight | 5 | 0.8235 | 0.3869 |
+| F | no self-attention, gated pooling, no class weight | 5 | 0.7854 | 0.3515 |
+| G | dropout 0.3, no class weight | 5 | 0.8559 | 0.3956 |
+| H | dropout 0.5, no class weight | 5 | 0.8504 | 0.3831 |
+| I | dropout 0.1, no class weight | 5 | **0.8573** | 0.3791 |
+| RNN | course defaults | 10 | 0.8701 | 0.4084 |
+
+Findings:
+- **Class weighting** (`pos_weight` ≈ 23) costs 0.012 val AUROC when self-attention is on. It is turned off in the full model.
+- **Pooling that keeps the code count** (gated or sum) is worse. The hypothesis that softmax pooling loses a useful "number of codes" signal is rejected; softmax attention pooling stays.
+- **More dropout** does not help AUROC. Dropout 0.3 gives the best AUPRC (0.396), but selection is on AUROC.
+- Every curve peaks at epoch 2 (0-indexed).
+- Self-attention helps both with and without class weighting: +0.009 (B vs. the grid's full model) and +0.037 (C vs. A).
+
+**Frozen method:**
+- `configs/codeattn.json`: emb 64, 1 layer, 4 heads, dropout 0.1, lr 1e-3, batch 64, **5 epochs**, no class weight, `max_codes` 128.
+- 5 epochs: every validation curve peaks at epoch 2, and the best checkpoint is kept anyway. The RNN keeps the course default of 10.
+
+Variants for Table 2:
+- `codeattn_no_selfattn`
+- `codeattn_no_attnpool`
+- `codeattn_classweight`: renamed from `codeattn_no_classweight`, because class weighting is now *added* to the full model rather than removed.
+
+The method is **0.013 val AUROC below the RNN** on seed 42. This is expected to carry over to test. It is flagged as a question for the user.

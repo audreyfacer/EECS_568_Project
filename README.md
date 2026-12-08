@@ -35,7 +35,7 @@ python baseline_synthetic_mimic3_rnn.py --config configs/codeattn.json --task mo
 
 `--task` is `mortality` or `los`. Add `--dev` for a small subset (debugging), `--no-test` to skip the test evaluation, `--output DIR` to change the output folder (default `./output`).
 
-Config keys (a config overrides the matching flags): `name`, `model` (`rnn` or `codeattn`), `epochs`, `batch_size`, `lr`, `model_kwargs`. For `codeattn`, `model_kwargs` takes `embedding_dim`, `num_layers`, `num_heads`, `dropout`, `use_self_attn`, `use_attn_pool`, `use_class_weight`, `max_codes`. The ablation configs are `codeattn_no_selfattn`, `codeattn_no_attnpool` and `codeattn_no_classweight`.
+Config keys (a config overrides the matching flags): `name`, `model` (`rnn` or `codeattn`), `epochs`, `batch_size`, `lr`, `model_kwargs`. For `codeattn`, `model_kwargs` takes `embedding_dim`, `num_layers`, `num_heads`, `dropout`, `use_self_attn`, `use_attn_pool`, `use_class_weight`, `max_codes`. The ablation configs are `codeattn_no_selfattn` and `codeattn_no_attnpool`; `codeattn_classweight` adds class weighting to the full model.
 
 ## Reproduce the tables
 
@@ -64,7 +64,7 @@ python scripts/interpret.py     # attention per code      -> output/interpret/in
 
 ## Method
 
-CodeAttention embeds each admission's diagnosis, procedure and drug codes with one table per code type, runs a Transformer encoder over the codes, pools them with learned attention and classifies with a class-weighted loss. The three ablations switch off self-attention, attention pooling and class weighting. See `docs/PROJECTPLAN.md`. Deviations from the plan are in `docs/RESULTS_LOG.md`: no type embedding, a cap of 128 codes per admission (`max_codes`), and no dropout inside the encoder.
+CodeAttention embeds each admission's diagnosis, procedure and drug codes with one table per code type, runs a Transformer encoder over the codes, pools them with learned attention and classifies with a plain BCE loss. The ablations switch off self-attention or attention pooling (masked mean instead); a third variant adds class weighting, which validation showed hurts AUROC. See `docs/PROJECTPLAN.md`. Deviations from the plan are in `docs/RESULTS_LOG.md`: no type embedding, a cap of 128 codes per admission (`max_codes`), and no dropout inside the encoder.
 
 ## Rules
 
