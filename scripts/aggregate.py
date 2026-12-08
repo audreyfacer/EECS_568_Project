@@ -6,7 +6,7 @@ import statistics
 import sys
 from collections import defaultdict
 
-ABL = ["codeattn", "codeattn_no_selfattn", "codeattn_no_attnpool", "codeattn_no_counts"]
+ABL = ["fm", "fm_no_interactions", "fm_no_counts"]
 
 
 def load(out):
@@ -65,8 +65,9 @@ def main():
     runs = load(ap.parse_args().output)
     cols = [(t, k) for t in ("mortality", "los") for k in ("test_auroc", "test_auprc")]
 
-    rows = [[lab] + [ms(vals(runs, t, n, k)) for t, k in cols] for lab, n in (("RNN", "rnn"), ("Method", "codeattn"))]
-    rows.append(["Δ (Method - RNN)"] + [delta(runs, "rnn", "codeattn", t, k) for t, k in cols])
+    rows = [[lab] + [ms(vals(runs, t, n, k)) for t, k in cols] for lab, n in (("RNN", "rnn"), ("RNN + weight decay", "rnn_wd"), ("CodeAttention", "codeattn"), ("FM", "fm"))]
+    rows.append(["Δ (FM - RNN)"] + [delta(runs, "rnn", "fm", t, k) for t, k in cols])
+    rows.append(["Δ (FM - RNN + weight decay)"] + [delta(runs, "rnn_wd", "fm", t, k) for t, k in cols])
     emit("Table 1", ["Model", "Mortality AUROC", "Mortality AUPRC", "LOS AUROC", "LOS AUPRC"], rows)
 
     rows = [[n, ms(vals(runs, "mortality", n, "test_auroc")), ms(vals(runs, "mortality", n, "test_auprc"))] for n in ABL]

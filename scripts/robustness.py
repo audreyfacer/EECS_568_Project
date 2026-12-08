@@ -38,7 +38,7 @@ def perturb(samples, rng, rate=0.0, drop_type=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="./data/synthetic_mimic3")
-    ap.add_argument("--configs", nargs="+", default=["configs/rnn.json", "configs/codeattn.json"])
+    ap.add_argument("--configs", nargs="+", default=["configs/rnn.json", "configs/codeattn.json", "configs/fm.json"])
     ap.add_argument("--ckpt_dir", default="./output")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--dev", action="store_true")

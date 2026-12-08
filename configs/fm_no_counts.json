@@ -1,0 +1,15 @@
+{
+  "name": "fm_no_counts",
+  "model": "fm",
+  "epochs": 10,
+  "batch_size": 64,
+  "lr": 0.001,
+  "weight_decay": 0.001,
+  "model_kwargs": {
+    "embedding_dim": 64,
+    "hidden_dim": 64,
+    "dropout": 0.3,
+    "use_interactions": true,
+    "use_counts": false
+  }
+}

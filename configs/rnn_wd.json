@@ -1,0 +1,9 @@
+{
+  "name": "rnn_wd",
+  "model": "rnn",
+  "epochs": 10,
+  "batch_size": 64,
+  "lr": 0.001,
+  "model_kwargs": {},
+  "weight_decay": 0.001
+}

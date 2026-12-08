@@ -1,6 +1,6 @@
 # Health prediction on synthetic MIMIC-III
 
-Mortality and length-of-stay (LOS) prediction on the course's synthetic MIMIC-III data with PyHealth. A baseline RNN is compared with CodeAttention, a code-level attention model (`models/code_attention.py`).
+Mortality and length-of-stay (LOS) prediction on the course's synthetic MIMIC-III data with PyHealth. A baseline RNN is compared with CodeAttention, a code-level attention model (`models/code_attention.py`), and FM, a factorization-machine bag-of-codes model (`models/fm_codes.py`).
 
 Data statement: the data is synthetic. No real patient data is used.
 
@@ -31,11 +31,12 @@ This checks the SHA-256 of every file and exits.
 ```
 python baseline_synthetic_mimic3_rnn.py --config configs/rnn.json --task mortality --seed 42
 python baseline_synthetic_mimic3_rnn.py --config configs/codeattn.json --task mortality --seed 42
+python baseline_synthetic_mimic3_rnn.py --config configs/fm.json --task mortality --seed 42
 ```
 
 `--task` is `mortality` or `los`. Add `--dev` for a small subset (debugging), `--no-test` to skip the test evaluation, `--output DIR` to change the output folder (default `./output`).
 
-Config keys (a config overrides the matching flags): `name`, `model` (`rnn` or `codeattn`), `epochs`, `batch_size`, `lr`, `weight_decay` (default 0), `model_kwargs`. For `codeattn`, `model_kwargs` takes `embedding_dim`, `num_layers`, `num_heads`, `dropout`, `use_self_attn`, `use_attn_pool`, `use_class_weight`, `max_codes`, `use_counts`, `code_dropout`. The ablations are `no_selfattn`, `no_attnpool` and `no_counts` (configs `codeattn_<name>`).
+Config keys (a config overrides the matching flags): `name`, `model` (`rnn`, `codeattn` or `fm`), `epochs`, `batch_size`, `lr`, `weight_decay` (default 0), `model_kwargs`. For `codeattn`, `model_kwargs` takes `embedding_dim`, `num_layers`, `num_heads`, `dropout`, `use_self_attn`, `use_attn_pool`, `use_class_weight`, `max_codes`, `use_counts`, `code_dropout`. For `fm`, `model_kwargs` takes `embedding_dim`, `hidden_dim`, `dropout`, `use_interactions`, `use_counts`; its ablations are `fm_no_interactions` and `fm_no_counts`. The `codeattn_*` configs are kept but no longer run.
 
 ## Reproduce the tables
 
@@ -43,7 +44,7 @@ Config keys (a config overrides the matching flags): `name`, `model` (`rnn` or `
 python scripts/run_all.py
 ```
 
-Runs all 21 trainings (seeds 42, 43, 44), then writes the tables to `output/tables.md`: Table 1 (baseline vs. method, both tasks), Table 2 (mortality ablations) and the cost table, each as Markdown and LaTeX. `--dry-run` prints the 21 commands without running them.
+Runs all 30 trainings (seeds 42, 43, 44), then writes the tables to `output/tables.md`: Table 1 (RNN, RNN with weight decay, CodeAttention and FM on both tasks), Table 2 (FM mortality ablations) and the cost table, each as Markdown and LaTeX. `--dry-run` prints the 30 commands without running them.
 
 To rebuild the tables from existing results only: `python scripts/aggregate.py` (prints to stdout).
 
@@ -64,7 +65,7 @@ python scripts/interpret.py     # attention per code      -> output/interpret/in
 
 ## Method
 
-CodeAttention embeds each admission's diagnosis, procedure and drug codes with one table per code type, runs a Transformer encoder over the codes, pools them with learned attention and classifies with a plain BCE loss. The ablations switch off self-attention or attention pooling (masked mean instead), or the code-count input. The method follows `docs/UPDATEDPLAN.md`. Deviations from the plan are in `docs/RESULTS_LOG.md`: no type embedding, a cap on codes per admission (`max_codes`, drugs kept first, diagnoses dropped first), and no dropout inside the encoder.
+CodeAttention embeds each admission's diagnosis, procedure and drug codes with one table per code type, runs a Transformer encoder over the codes, pools them with learned attention and classifies with a plain BCE loss. FM sums each code type's embeddings, adds the pairwise interaction term 0.5 * ((sum e)^2 - sum e^2) over all codes and the log code counts, and classifies with a 2-layer MLP; its ablations drop the interaction term or the counts. The CodeAttention ablations (switching off self-attention, attention pooling or counts) are no longer run. The method follows `docs/UPDATEDPLAN.md`. Deviations from the plan are in `docs/RESULTS_LOG.md`: no type embedding, a cap on codes per admission (`max_codes`, drugs kept first, diagnoses dropped first), and no dropout inside the encoder.
 
 ## Rules
 

@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FULL = ["rnn", "codeattn"]
-ABLATIONS = ["codeattn_no_selfattn", "codeattn_no_attnpool", "codeattn_no_counts"]
+FULL = ["rnn", "rnn_wd", "codeattn", "fm"]
+ABLATIONS = ["fm_no_interactions", "fm_no_counts"]
 JOBS = [(c, t) for c in FULL for t in ("mortality", "los")] + [(c, "mortality") for c in ABLATIONS]
 SEEDS = (42, 43, 44)
 

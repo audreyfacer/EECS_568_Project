@@ -22,8 +22,9 @@ from pyhealth.models import RETAIN, RNN, Transformer
 from pyhealth.trainer import Trainer
 from pyhealth.utils import set_seed
 from models.code_attention import CodeAttention
+from models.fm_codes import FMCodes
 
-MODELS = {"rnn": RNN, "retain": RETAIN, "transformer": Transformer, "codeattn": CodeAttention}
+MODELS = {"rnn": RNN, "retain": RETAIN, "transformer": Transformer, "codeattn": CodeAttention, "fm": FMCodes}
 SPLIT_SEED = 42  # the data split is the same for every run; --seed only changes model init and training
 
 # SHA-256 of the official course files (synthetic_mimic3_eecs568.zip on Canvas)

@@ -252,3 +252,54 @@ Step A changes one setting at a time on seed 42. The reference R is the full mod
 **Frozen CodeAttention v2:** emb 64, 1 layer, 4 heads, dropout 0.1, lr 1e-3, weight decay 1e-4, 3 epochs, `max_codes` 96, drugs first, no counts, no code dropout. `codeattn_no_counts` is therefore identical to the full config.
 
 **Next:** the FM bag-of-codes fallback (UPDATEDPLAN section 7), as the user approved in advance.
+
+## 2026-12-08: Round 2, FM fallback (UPDATEDPLAN section 7, mortality, validation only)
+
+`models/fm_codes.py` combines four parts:
+- per-type sums of code embeddings;
+- `log1p` code counts per type;
+- the FM pairwise interaction `0.5*((Σe)² − Σe²)` over all codes;
+- a 2-layer MLP on top.
+
+The self-check verifies the interaction term against a brute-force sum over pairs.
+
+Tuning runs (seed 42; up to 3 at a time, so timings are not clean):
+
+| Run | Change from base | val AUROC | val AUPRC | best ep | Kept? |
+|---|---|---|---|---|---|
+| base | emb 64, hidden 64, dropout 0.1, wd 1e-4, 10 ep, interactions + counts | 0.8589 | 0.3534 | 7 | reference |
+| dropout 0.3 | dropout | 0.8673 | 0.3893 | 6 | yes |
+| wd 0 | weight decay | 0.8023 | 0.2183 | 6 | no |
+| wd 1e-3 | weight decay | 0.8847 | 0.4595 | 7 | yes |
+| emb 128 | embedding | 0.8359 | 0.3227 | 3 | no |
+| no interactions | on base | 0.8701 | 0.3918 | 2 | info only |
+| no counts | on base | 0.8453 | 0.3607 | 7 | info only |
+
+**Frozen FM:** emb 64, hidden 64, dropout 0.3, lr 1e-3, weight decay 1e-3, 10 epochs, interactions and counts on.
+
+**Step B: PASS.**
+
+| | Seed 42 | Seed 43 | Seed 44 | Mean |
+|---|---|---|---|---|
+| FM | 0.8844 / 0.4595 | 0.8796 / 0.4558 | 0.8783 / 0.4417 | **0.8808 / 0.4523** |
+| RNN (course defaults) | 0.8701 / 0.4084 | 0.8690 / 0.4210 | 0.8689 / 0.4027 | 0.8693 / 0.4107 |
+
+FM seed-42 loss by epoch:
+
+| Epoch | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Train | 0.268 | 0.158 | 0.136 | 0.127 | 0.121 | 0.118 | 0.116 | 0.114 | 0.111 | 0.108 |
+| Val | 0.166 | 0.142 | 0.130 | 0.121 | 0.117 | 0.113 | 0.112 | **0.110** | 0.110 | 0.110 |
+
+- The train/val gap stays below 0.002 through epoch 8, so there is no early peak and fall.
+- The base config (wd 1e-4) overfit hard: train loss fell to about 0.03 while val loss rose.
+
+**Fairness check: weight decay on the RNN.** The orchestrator ran one informational run on validation, seed 42, with the course RNN plus weight decay 1e-3:
+- Result: val AUROC **0.8844**, AUPRC **0.4425**, 581 s training. Val AUROC by epoch: 0.834, 0.857, 0.868, 0.877, 0.883, 0.871, 0.872, 0.884, 0.867, 0.884.
+- Most of FM's validation gain over the course-default RNN comes from weight decay. On this seed FM equals the weight-decayed RNN on AUROC and is +0.017 on AUPRC.
+- With weight decay the RNN trains 3.6× slower (581 s vs. about 160 s), probably because the dense decay update touches every row of the large embedding tables.
+- **Decision:** add `configs/rnn_wd.json` as a tuned-baseline row in Table 1, with a second Δ row (FM − RNN with weight decay), so the comparison is fair. `run_all` now runs 30 runs:
+  - rnn, rnn_wd, codeattn and fm on both tasks;
+  - fm_no_interactions and fm_no_counts on mortality.
+  The course-default RNN stays as the required baseline.
+- **Not tuned for the RNN:** only weight decay 1e-3 was tried, matching FM's chosen value.
