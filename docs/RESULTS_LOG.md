@@ -115,7 +115,7 @@ Findings:
 - **Pooling that keeps the code count** (gated or sum) is worse. The hypothesis that softmax pooling loses a useful "number of codes" signal is rejected; softmax attention pooling stays.
 - **More dropout** does not help AUROC. Dropout 0.3 gives the best AUPRC (0.396), but selection is on AUROC.
 - Every curve peaks at epoch 2 (0-indexed).
-- Self-attention helps both with and without class weighting: +0.009 (B vs. the grid's full model) and +0.037 (C vs. A).
+- Self-attention: the only clean comparison is C vs. A (both without class weighting), where it adds +0.037 val AUROC. With class weighting on, removing it changes little: B 0.8482 vs. the grid model 0.8457, a −0.0025 difference for self-attention.
 
 **Frozen method:**
 - `configs/codeattn.json`: emb 64, 1 layer, 4 heads, dropout 0.1, lr 1e-3, batch 64, **5 epochs**, no class weight, `max_codes` 128.

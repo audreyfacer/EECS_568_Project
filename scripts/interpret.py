@@ -59,7 +59,7 @@ def main():
         model_kwargs["pos_weight"] = float((len(train_ds) - n_train_pos) / n_train_pos)
     set_seed(args.seed)
     model = MODELS[cfg["model"]](dataset=sample_dataset, feature_keys=KEYS, label_key="label", mode="binary", **model_kwargs)
-    model.load_state_dict(torch.load(os.path.join(args.ckpt_dir, f"mortality_codeattn_seed{args.seed}", "best.ckpt"), map_location="cpu"))
+    model.load_state_dict(torch.load(os.path.join(args.ckpt_dir, f"mortality_{cfg['name']}_seed{args.seed}", "best.ckpt"), map_location="cpu"))
     model.eval()
 
     samples = []
@@ -81,7 +81,7 @@ def main():
                         w[tok] += float(attn[i, pos])
                 samples.append((int(label[i]), float(prob[i]), dict(w)))
 
-    md = [f"# Attention interpretation: mortality, codeattn, seed {args.seed}", "",
+    md = [f"# Attention interpretation: mortality, {cfg['name']}, seed {args.seed}", "",
           f"Test split: {len(samples)} admissions, {sum(s[0] for s in samples)} deaths. "
           f"Mean attention is the attention mass a code receives in an admission, averaged over the admissions of the group that contain it; "
           f"only codes in at least {MIN_COUNT} admissions of the group are listed.", ""]
