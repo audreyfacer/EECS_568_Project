@@ -303,3 +303,63 @@ FM seed-42 loss by epoch:
   - fm_no_interactions and fm_no_counts on mortality.
   The course-default RNN stays as the required baseline.
 - **Not tuned for the RNN:** only weight decay 1e-3 was tried, matching FM's chosen value.
+
+## 2026-12-09: Round 2 final runs (test)
+
+**Interruption and resume.**
+- The 30-run `run_all` started on 2026-12-08 at 16:44. At 18:06:22 Claude Code stopped it because the system was critically low on memory while the session was idle; Windows Update was servicing at the time.
+- It stopped mid-epoch in `los_rnn_wd_seed43`, after 10 completed runs (all `rnn`, plus `rnn_wd` mortality seeds 42-44 and LOS seed 42). No code path stopped it on purpose: there is no early stopping or timeout.
+- Changes made to finish the job:
+  - `run_all` now skips any run whose `result_*.json` exists, so the 10 runs from 12-08 were kept.
+  - The job was launched as a detached process outside Claude Code, with system sleep blocked while it ran.
+  - The partial `los_rnn_wd_seed43` folder was deleted.
+
+**Scope.**
+- 14 new runs:
+  - `rnn_wd` LOS seeds 43-44;
+  - `fm` on both tasks;
+  - `fm_no_interactions` and `fm_no_counts` on mortality.
+- CodeAttention v2 was dropped from `run_all` and Table 1 because it failed Step B on validation.
+- The v1 CodeAttention outputs were removed from `output/`; they remain in commit `b201996`.
+- Everything is now 24 runs over 3 seeds (42, 43, 44).
+
+### Table 1 (test, mean ± std over 3 seeds)
+
+| Model | Mortality AUROC | Mortality AUPRC | LOS AUROC | LOS AUPRC |
+|---|---|---|---|---|
+| RNN | 0.865 ± 0.008 | 0.414 ± 0.013 | 0.598 ± 0.007 | 0.289 ± 0.005 |
+| RNN + weight decay | 0.875 ± 0.003 | 0.445 ± 0.017 | 0.608 ± 0.003 | 0.299 ± 0.002 |
+| FM | **0.876 ± 0.002** | **0.483 ± 0.012** | **0.618 ± 0.002** | **0.306 ± 0.002** |
+| Δ (FM - RNN) | +0.011 | +0.069 | +0.019 | +0.018 |
+| Δ (FM - RNN + weight decay) | +0.001 | +0.039 | +0.009 | +0.008 |
+
+### Table 2 (mortality ablations, test)
+
+| Variant | AUROC | AUPRC |
+|---|---|---|
+| FM (full) | 0.876 ± 0.002 | 0.483 ± 0.012 |
+| − pairwise interactions | 0.870 ± 0.002 | 0.464 ± 0.010 |
+| − log counts | 0.877 ± 0.003 | 0.479 ± 0.008 |
+
+### Cost (mean per run, same CPU)
+
+| Model | Params | Train s (mortality / LOS) | Infer s (mortality / LOS) |
+|---|---|---|---|
+| RNN | 1,716,609 | 230 / 264 | 0.97 / 1.08 |
+| RNN + weight decay | 1,716,609 | 664 / 509 | 5.09 / 3.84 |
+| FM | 726,209 | 82 / 82 | 0.63 / 0.66 |
+
+The RNN timings come from 12-08 and the rest from 12-09, under different background load, so compare them roughly only.
+
+**Findings.**
+- **FM beats the course RNN on every metric of both tasks.** The largest gain is mortality AUPRC, +0.069 (0.414 → 0.483), which is about 5× the RNN's seed std.
+- **FM against the fair baseline (RNN + weight decay):**
+  - Mortality AUROC is a tie (+0.001).
+  - Mortality AUPRC is clearly better (+0.039, about 2-3 std).
+  - LOS is better on both metrics (+0.009 AUROC, +0.008 AUPRC; each about 3-4 std).
+  - Part of FM's gain over the course RNN comes from weight decay. The rest comes from the model.
+- **The FM interaction term carries signal.** Removing it costs 0.006 AUROC and 0.019 AUPRC on mortality.
+- **Log counts make no difference on test** (within noise). On validation, at the old wd 1e-4 base, removing them hurt; with wd 1e-3 they are not needed.
+- **LOS is still weak for every model** (AUROC around 0.6). Codes carry little signal about length of stay.
+- **FM is cheaper:** 2.4× fewer parameters, about 3× faster training than the RNN and about 6-8× faster than the RNN with weight decay, and faster inference.
+- `output/robustness/` and `output/interpret/` still describe CodeAttention v1 (12-07). They were not re-run for FM.

@@ -65,7 +65,7 @@ def main():
     runs = load(ap.parse_args().output)
     cols = [(t, k) for t in ("mortality", "los") for k in ("test_auroc", "test_auprc")]
 
-    rows = [[lab] + [ms(vals(runs, t, n, k)) for t, k in cols] for lab, n in (("RNN", "rnn"), ("RNN + weight decay", "rnn_wd"), ("CodeAttention", "codeattn"), ("FM", "fm"))]
+    rows = [[lab] + [ms(vals(runs, t, n, k)) for t, k in cols] for lab, n in (("RNN", "rnn"), ("RNN + weight decay", "rnn_wd"), ("FM", "fm"))]
     rows.append(["Δ (FM - RNN)"] + [delta(runs, "rnn", "fm", t, k) for t, k in cols])
     rows.append(["Δ (FM - RNN + weight decay)"] + [delta(runs, "rnn_wd", "fm", t, k) for t, k in cols])
     emit("Table 1", ["Model", "Mortality AUROC", "Mortality AUPRC", "LOS AUROC", "LOS AUPRC"], rows)

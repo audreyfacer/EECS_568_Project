@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FULL = ["rnn", "rnn_wd", "codeattn", "fm"]
+FULL = ["rnn", "rnn_wd", "fm"]
 ABLATIONS = ["fm_no_interactions", "fm_no_counts"]
 JOBS = [(c, t) for c in FULL for t in ("mortality", "los")] + [(c, "mortality") for c in ABLATIONS]
 SEEDS = (42, 43, 44)
@@ -31,6 +31,9 @@ if args.dry_run:
 
 out = ROOT / args.output
 for exp, cmd in runs:
+    if (out / f"result_{exp}.json").exists():
+        print(f"skipping {exp}", flush=True)
+        continue
     print(f"running {exp}", flush=True)
     (out / exp).mkdir(parents=True, exist_ok=True)
     with open(out / exp / "stdout.txt", "w", encoding="utf-8") as f:

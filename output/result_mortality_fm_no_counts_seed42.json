@@ -1,0 +1,16 @@
+{
+ "task": "mortality",
+ "model": "fm_no_counts",
+ "seed": 42,
+ "epochs": 10,
+ "weight_decay": 0.001,
+ "train_seconds": 82,
+ "val_auroc": 0.8836,
+ "val_auprc": 0.4545,
+ "params": 726017,
+ "param_mb": 2.77,
+ "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "infer_seconds": 0.68,
+ "test_auroc": 0.8788,
+ "test_auprc": 0.4858
+}

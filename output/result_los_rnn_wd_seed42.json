@@ -1,0 +1,16 @@
+{
+ "task": "los",
+ "model": "rnn_wd",
+ "seed": 42,
+ "epochs": 10,
+ "weight_decay": 0.001,
+ "train_seconds": 660,
+ "val_auroc": 0.5951,
+ "val_auprc": 0.2613,
+ "params": 1716609,
+ "param_mb": 6.55,
+ "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "infer_seconds": 4.66,
+ "test_auroc": 0.6122,
+ "test_auprc": 0.2969
+}

@@ -1,0 +1,16 @@
+{
+ "task": "los",
+ "model": "fm",
+ "seed": 44,
+ "epochs": 10,
+ "weight_decay": 0.001,
+ "train_seconds": 82,
+ "val_auroc": 0.6014,
+ "val_auprc": 0.2672,
+ "params": 726209,
+ "param_mb": 2.77,
+ "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "infer_seconds": 0.7,
+ "test_auroc": 0.6186,
+ "test_auprc": 0.3067
+}

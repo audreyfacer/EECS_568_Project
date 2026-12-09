@@ -3,13 +3,14 @@
  "model": "rnn",
  "seed": 44,
  "epochs": 10,
- "train_seconds": 151,
+ "weight_decay": 0.0,
+ "train_seconds": 284,
  "val_auroc": 0.8689,
  "val_auprc": 0.4027,
  "params": 1716609,
  "param_mb": 6.55,
  "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
- "infer_seconds": 0.72,
+ "infer_seconds": 0.98,
  "test_auroc": 0.8732,
  "test_auprc": 0.4004
 }
