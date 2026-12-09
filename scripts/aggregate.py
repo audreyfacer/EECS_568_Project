@@ -6,7 +6,7 @@ import statistics
 import sys
 from collections import defaultdict
 
-ABL = ["fm", "fm_no_interactions", "fm_no_counts"]
+ABL = [("FM (full)", "fm"), ("FM w/o pairwise interactions", "fm_no_interactions"), ("FM w/o log counts", "fm_no_counts")]
 
 
 def load(out):
@@ -63,15 +63,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--output", default="./output")
     runs = load(ap.parse_args().output)
-    cols = [(t, k) for t in ("mortality", "los") for k in ("test_auroc", "test_auprc")]
+    cols = [(t, k) for t in ("mortality", "los") for k in ("test_auprc", "test_auroc")]
 
-    rows = [[lab] + [ms(vals(runs, t, n, k)) for t, k in cols] for lab, n in (("RNN", "rnn"), ("RNN + weight decay", "rnn_wd"), ("FM", "fm"))]
-    rows.append(["Δ (FM - RNN)"] + [delta(runs, "rnn", "fm", t, k) for t, k in cols])
-    rows.append(["Δ (FM - RNN + weight decay)"] + [delta(runs, "rnn_wd", "fm", t, k) for t, k in cols])
-    emit("Table 1", ["Model", "Mortality AUROC", "Mortality AUPRC", "LOS AUROC", "LOS AUPRC"], rows)
+    rows = [[lab] + [ms(vals(runs, t, n, k)) for t, k in cols] for lab, n in (("Baseline (RNN)", "rnn"), ("RNN + weight decay", "rnn_wd"), ("Our method (FM)", "fm"))]
+    rows.append(["Δ (Method − Baseline)"] + [delta(runs, "rnn", "fm", t, k) for t, k in cols])
+    rows.append(["Δ (Method − RNN + weight decay)"] + [delta(runs, "rnn_wd", "fm", t, k) for t, k in cols])
+    emit("Table 1", ["Model", "Mortality AUPRC", "Mortality AUROC", "Prolonged stay AUPRC", "Prolonged stay AUROC"], rows)
 
-    rows = [[n, ms(vals(runs, "mortality", n, "test_auroc")), ms(vals(runs, "mortality", n, "test_auprc"))] for n in ABL]
-    emit("Table 2 (mortality ablations)", ["Variant", "AUROC", "AUPRC"], rows)
+    rows = [[lab, ms(vals(runs, "mortality", n, "test_auprc")), ms(vals(runs, "mortality", n, "test_auroc"))] for lab, n in ABL]
+    emit("Table 2 (mortality ablations)", ["Model variant", "AUPRC", "AUROC"], rows)
 
     rows = []
     for t, n in sorted(runs):

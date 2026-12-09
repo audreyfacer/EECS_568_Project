@@ -1,0 +1,293 @@
+\documentclass{article}
+
+% Upload this file and figures/ into the NeurIPS 2024 Overleaf template
+% (https://www.overleaf.com/latex/templates/neurips-2024/tpsbbrdqcmsh), which provides neurips_2024.sty.
+\usepackage[final]{neurips_2024}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\title{Pairwise Code Interactions for Admission-Level Outcome Prediction on Synthetic MIMIC-III}
+
+\author{%
+  Member 1 \And Member 2 \And Member 3 \And Member 4 \\
+  EECS 568, Fall 2026, University of Kansas \\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We predict in-hospital mortality and prolonged stay ($>$7 days) for 45,006 admissions in PyHealth's synthetic MIMIC-III, using only the admission's diagnosis, procedure and drug codes. In this cohort every sample is a single admission, so the course RNN baseline runs over a sequence of length one and acts as a nonlinear function of per-type sums of code embeddings: it cannot represent how codes interact. We propose an FM bag-of-codes model that adds a factorization-machine term over all pairs of codes in the admission, log code counts per type, and a small MLP, with weight decay and dropout chosen on validation. Over seeds 42/43/44 on the fixed test split, FM improves mortality AUPRC from $0.414 \pm 0.013$ to $0.483 \pm 0.012$ ($+0.069$) and AUROC from $0.865$ to $0.876$, and also improves prolonged stay ($+0.018$ AUPRC, $+0.019$ AUROC). Against an RNN given the same weight decay, FM still gains $+0.039$ mortality AUPRC and ties on AUROC. Removing the interaction term costs $0.019$ AUPRC on every seed. FM has 2.4$\times$ fewer parameters than the RNN and trains about 3$\times$ faster. We also report a code-dropping stress test, an occlusion attribution analysis, and a negative result: self-attention over codes did not beat the baseline.
+\end{abstract}
+
+\section{Introduction}
+
+Hospitals record diagnoses, procedures and prescriptions as standardized codes for every admission. If those codes predict whether a patient will die in hospital or stay unusually long, they can flag high-risk admissions early for triage and resource planning, at no extra data-collection cost. The course project asks for two binary predictions per admission on PyHealth's synthetic MIMIC-III~\cite{pyhealth}: in-hospital mortality (primary) and prolonged stay. Every team starts from the same RNN baseline and must improve on it with a more advanced deep learning method.
+
+\paragraph{The challenge.} Three properties of this data shape the problem. (1)~\emph{One visit per sample.} The official cohort function wraps each admission's codes as a single visit, so methods designed for sequences of visits (RNNs, RETAIN's visit attention~\cite{retain}, BEHRT-style Transformers~\cite{behrt}) receive a sequence of length one, and their temporal machinery has nothing to act on. The useful structure lies among the codes \emph{within} an admission. (2)~\emph{Sparse, high-dimensional input.} The vocabularies hold 5,623 diagnosis, 1,726 procedure and 3,737 drug codes, and an admission carries 42.6 codes on average. (3)~\emph{Class imbalance.} Only 4.13\% of admissions end in death, so AUPRC is the more telling metric.
+
+\paragraph{Existing methods.} RNN-based models such as the PyHealth RNN and Doctor AI~\cite{doctorai} summarize each visit by summing its code embeddings and then model the visit sequence; they are simple and strong when patients have long histories, but here they reduce to a function of per-type code sums. RETAIN~\cite{retain} adds interpretable visit- and code-level attention, again built for sequences. Transformer encoders such as BEHRT~\cite{behrt} attend across visits and need many tokens and much data to train well. Graph models over code co-occurrence and ontologies (GRAM~\cite{gram}, graph Transformers) capture relations among codes but need a graph and are costly to build and train. Factorization machines~\cite{rendle2010fm} model every pairwise feature interaction at linear cost and are a standard tool for sparse categorical data in recommender systems; DeepFM~\cite{deepfm} and NFM~\cite{nfm} combine them with neural networks.
+
+\paragraph{Our work.} We treat the admission as a \emph{set} of codes and model the interactions among them explicitly. Our model keeps the baseline's per-type bag-of-codes representation and adds two components: a factorization-machine interaction term over all pairs of codes in the admission (a learned, low-rank weight on every edge of the admission's code co-occurrence graph), and the log number of codes of each type. Our contributions are:
+\begin{itemize}
+  \item an FM bag-of-codes model that beats the course RNN on both tasks and on both metrics, with the largest gain on mortality AUPRC ($+0.069$);
+  \item a fairness check against a regularized RNN, which separates the gain due to regularization from the gain due to the model;
+  \item an ablation showing that the pairwise interaction term carries signal on every seed, plus a robustness stress test and a code-level attribution analysis;
+  \item a documented negative result: a Transformer encoder over codes (CodeAttention) did not beat the baseline.
+\end{itemize}
+
+\section{Task definition and cohort}
+
+\paragraph{Data.} We use the official course copy of PyHealth's synthetic MIMIC-III, which has the MIMIC-III table schema but no real patients. Its SHA-256 checksums are verified by \texttt{--verify}. The CSV files are never modified; all preprocessing happens in code. We load the \texttt{DIAGNOSES\_ICD}, \texttt{PROCEDURES\_ICD} and \texttt{PRESCRIPTIONS} tables with PyHealth 1.1.6.
+
+\paragraph{Cohort.} The official cohort function keeps one sample per admission that has at least one diagnosis, one procedure and one drug code. Our pipeline reproduces every reference number (Table~\ref{tab:cohort}), and every run checks them. The split is 80/10/10 by patient with seed 42, identical for all runs.
+
+\paragraph{Inputs and outputs.} The input is the admission's three code lists: ICD-9 diagnoses, ICD-9 procedures and drug codes. In this dataset the drug codes are NDC codes. No numeric features (age, labs, times) are used. Fields that encode the outcome or the end of the stay (\texttt{DEATHTIME}, \texttt{DISCHTIME}, \texttt{DISCHARGE\_LOCATION}, \texttt{LOS}, \texttt{DOD}) are never inputs. The outputs are two probabilities, from two separate models of the same architecture.
+\begin{itemize}
+  \item \textbf{Task 1, mortality:} label $=$ \texttt{HOSPITAL\_EXPIRE\_FLAG}.
+  \item \textbf{Task 2, prolonged stay:} label $=$ 1 if \texttt{DISCHTIME} $-$ \texttt{ADMITTIME} $>$ 7 days. \texttt{DISCHTIME} is used only to build this label.
+\end{itemize}
+
+\paragraph{Preprocessing.} PyHealth tokenizes each code type into its own vocabulary, built from the full cohort. No normalization, imputation, feature selection or resampling is needed: the input is a set of categorical codes, no code is missing by construction, and class imbalance is handled by choosing AUPRC and AUROC as metrics rather than by resampling.
+
+\begin{table}[t]
+  \caption{Cohort statistics, reproduced exactly by our pipeline. Codes per admission are counted without duplicates.}
+  \label{tab:cohort}
+  \centering
+  \small
+  \begin{tabular}{lr@{\hskip 2em}lr}
+    \toprule
+    Quantity & Value & Codes per admission & Mean (p95, max) \\
+    \midrule
+    Patients & 49,993 & Diagnoses & 9.6 (18, 63) \\
+    Hospital admissions & 52,769 & Procedures & 3.7 (9, 35) \\
+    Task cohort (all three code types) & 45,006 & Drugs & 29.2 (85, 284) \\
+    Mortality positives & 1,858 (4.13\%) & All codes & 42.6 (108, 352) \\
+    Prolonged-stay positives & 9,423 (20.94\%) & & \\
+    Train / val / test (by patient, seed 42) & 36,011 / 4,495 / 4,500 & & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Baseline}
+
+The course baseline is PyHealth's RNN. Each code type has its own 128-dimensional embedding table. A visit is the sum of its code embeddings, followed by dropout 0.5 and a 1-layer GRU with hidden size 128. The three resulting vectors are concatenated (384-d) and passed to a linear layer with a sigmoid output, trained with binary cross-entropy. It has 1.72M parameters.
+
+Because every sample has exactly one visit, the GRU runs for a single step from a zero state. The model is therefore a fixed nonlinear function of the three per-type sums of code embeddings. A sum can say which codes are present, but the only way it can express ``code $a$ matters more when code $b$ is also present'' is indirectly, through the single GRU step. Trained for 10 epochs with Adam (lr $10^{-3}$, batch 64, no weight decay), with the checkpoint chosen by validation AUROC, it reaches mortality AUROC $0.865 \pm 0.008$ and prolonged-stay AUROC $0.598 \pm 0.007$. These match the course reference values (0.86 and 0.59). Its training curve (Figure~\ref{fig:curves}, left) shows clear overfitting: validation loss is lowest at epoch 3 and rises afterwards while training loss keeps falling.
+
+\section{Method: FM bag-of-codes}
+
+\paragraph{Architecture.} Let an admission have code sets $D$ (diagnoses), $P$ (procedures) and $R$ (drugs), and let $\mathbf{e}_c \in \mathbb{R}^{d}$ be the embedding of code $c$, with a separate table per code type and $d=64$. FM builds four features:
+\begin{align}
+  \mathbf{s}_T &= \sum_{c \in T} \mathbf{e}_c, \quad T \in \{D, P, R\} && \text{(per-type bag of codes)} \\
+  \mathbf{q} &= \sum_{\substack{a, b \in D \cup P \cup R \\ a < b}} \mathbf{e}_a \odot \mathbf{e}_b = \tfrac{1}{2}\Big[\big(\textstyle\sum_c \mathbf{e}_c\big)^{2} - \textstyle\sum_c \mathbf{e}_c^{2}\Big] && \text{(C1: pairwise interactions)} \\
+  \mathbf{n} &= \big(\log(1+|D|),\ \log(1+|P|),\ \log(1+|R|)\big) && \text{(C2: log code counts)}
+\end{align}
+where squares are element-wise. The concatenation $[\mathbf{s}_D; \mathbf{s}_P; \mathbf{s}_R; \mathbf{q}; \mathbf{n}] \in \mathbb{R}^{4d+3}$ goes through an MLP (Linear $\rightarrow$ ReLU $\rightarrow$ Dropout $\rightarrow$ Linear) with hidden size 64 to one logit, trained with binary cross-entropy. Padding positions are masked to zero, so they add nothing to any sum. The identity in (2) computes all $O(n^2)$ pairs in $O(nd)$ time; a unit test checks it against a brute-force sum over pairs. The model has 0.73M parameters.
+
+\paragraph{Components.} The two components we add to the bag-of-codes representation, and remove in the ablations, are:
+\begin{itemize}
+  \item \textbf{C1, pairwise interactions ($\mathbf{q}$):} the second-order factorization-machine term over all codes of the admission, across types. Each pair $(a, b)$ contributes $\mathbf{e}_a \odot \mathbf{e}_b$. After the MLP's first linear layer this gives every co-occurring pair a learned, low-rank interaction weight $\langle \mathbf{e}_a \odot \mathbf{e}_b, \mathbf{w}\rangle$.
+  \item \textbf{C2, log counts ($\mathbf{n}$):} the size of the admission per code type. A sum of embeddings mixes ``which codes'' with ``how many codes'', and counts make size explicit.
+\end{itemize}
+
+\paragraph{Why these choices.} Clinical meaning often lies in combinations: a drug together with a diagnosis can signal severity that neither signals alone (for example, vasopressors with sepsis). Per-type sums cannot represent such products linearly, and the RNN gets them only implicitly. The FM term represents every pair, including cross-type pairs, with $O(nd)$ cost and a parameter count that does not grow with the number of pairs. This matters because most code pairs are too rare to learn a free weight for. It is the code co-occurrence graph of the admission with factorized edge weights, so it captures the relations a graph model would, without building a graph. We keep the bag-of-codes form because an admission is an unordered set, so positional machinery adds nothing. We regularize strongly (dropout 0.3, weight decay $10^{-3}$) because the embedding tables are large relative to 36k training samples and the baseline overfits.
+
+\paragraph{Strengths and weaknesses.} FM is small, fast, order-invariant and robust to admission size, and its interaction term has a clear meaning. It models only second-order interactions, explicitly; higher-order effects must come from the MLP. It has no attention weights to read directly, so we use occlusion for interpretation (Section~\ref{sec:extra}). It also ignores the code ontology (for example, ICD-9 hierarchies), which could help rare codes.
+
+\paragraph{Development history: CodeAttention.} Our first method was CodeAttention: a Transformer encoder (self-attention over all codes of the admission, no positional encoding) with attention pooling. On test it tied the RNN on mortality AUROC ($0.866 \pm 0.007$) and lost on AUPRC ($0.401 \pm 0.015$). A revised version (drug codes kept first when truncating, weight decay $10^{-4}$) still fell below the RNN on mean validation AUROC ($-0.005$) and AUPRC ($-0.015$) over 3 seeds. It was also expensive, because admissions with up to 352 codes make attention quadratic. We kept its main lesson: code interactions carry signal (removing self-attention cost 0.13 AUPRC), but they need a cheaper, better-regularized form. That led to FM.
+
+\section{Experimental setup}
+
+\paragraph{Protocol.} Every model is trained on the fixed training split for 10 epochs with Adam (lr $10^{-3}$, batch 64). It is evaluated on validation after each epoch, and the checkpoint with the best validation AUROC is evaluated once on test. This follows the course baseline's protocol. Each configuration runs with seeds 42, 43 and 44, which change only the initialization and the data order; we report mean $\pm$ std on the test split. Because the course fixes a single patient split for comparability across teams, we use the validation split instead of cross-validation.
+
+\paragraph{Hyperparameter search.} All tuning used validation only; the test split was never read during development. For FM we started from embedding 64, hidden 64, dropout 0.1 and weight decay $10^{-4}$ (mortality, seed 42), and changed one setting at a time (Table~\ref{tab:tuning}). Weight decay was the decisive setting: $10^{-4}$ overfit badly (training loss fell to about 0.03 while validation loss rose), and $10^{-3}$ fixed it. The frozen configuration is embedding 64, hidden 64, dropout 0.3, weight decay $10^{-3}$. It passed our gate (mean validation AUROC and AUPRC above the RNN over 3 seeds: $0.881 / 0.452$ against $0.869 / 0.411$) before any test run. The prolonged-stay models reuse this configuration without separate tuning.
+
+\begin{table}[t]
+  \caption{FM tuning on the validation split (mortality, seed 42). Changes are relative to the base row.}
+  \label{tab:tuning}
+  \centering
+  \small
+  \begin{tabular}{llcc}
+    \toprule
+    Run & Change & Val AUROC & Val AUPRC \\
+    \midrule
+    Base & emb 64, hidden 64, dropout 0.1, wd $10^{-4}$ & 0.859 & 0.353 \\
+    Dropout 0.3 & dropout & 0.867 & 0.389 \\
+    Weight decay 0 & weight decay & 0.802 & 0.218 \\
+    \textbf{Weight decay $\mathbf{10^{-3}}$} & weight decay & \textbf{0.885} & \textbf{0.460} \\
+    Embedding 128 & embedding size & 0.836 & 0.323 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{A fair baseline.} Because weight decay helped FM so much, we also trained the RNN with the same weight decay ($10^{-3}$, everything else unchanged) and report it as an extra row. It separates the gain due to regularization from the gain due to the model. Only this one setting was changed for the RNN.
+
+\paragraph{Overfitting.} Figure~\ref{fig:curves} shows the per-epoch training and validation loss. The baseline RNN overfits after epoch 3. Weight decay removes this for both the RNN and FM: for FM the train--validation gap stays below 0.002 through epoch 8, and validation loss is flat at its minimum by epochs 7--9.
+
+\paragraph{Metrics.} AUROC is the probability that a random positive admission is scored above a random negative one; it ignores the class ratio. AUPRC is the area under the precision--recall curve. It focuses on how well positives are ranked at the top, and its chance level equals the positive rate (0.041 for mortality, 0.209 for prolonged stay), so it is the more informative metric for the imbalanced mortality task. Both come from PyHealth's evaluation.
+
+\paragraph{Hardware.} All runs used one laptop CPU (Intel Core, 12th generation); no GPU was used.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/loss_curves.pdf}
+  \caption{Training (dashed) and validation (solid) loss per epoch, mortality, seed 42. The baseline overfits after epoch 3; weight decay removes the gap for both the RNN and FM.}
+  \label{fig:curves}
+\end{figure}
+
+\section{Results}
+
+\begin{table}[t]
+  \caption{Required Table 1 (baseline comparison, both tasks; test split, mean $\pm$ std over seeds 42, 43, 44). The extra row and the second $\Delta$ row compare FM with the RNN given the same weight decay.}
+  \label{tab:main}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Model & Mortality AUPRC & Mortality AUROC & Prolonged stay AUPRC & Prolonged stay AUROC \\
+    \midrule
+    Baseline (RNN) & $0.414 \pm 0.013$ & $0.865 \pm 0.008$ & $0.289 \pm 0.005$ & $0.598 \pm 0.007$ \\
+    Our method (FM) & $\mathbf{0.483 \pm 0.012}$ & $\mathbf{0.876 \pm 0.002}$ & $\mathbf{0.306 \pm 0.002}$ & $\mathbf{0.618 \pm 0.002}$ \\
+    $\Delta$ (Method $-$ Baseline) & $+0.069$ & $+0.011$ & $+0.018$ & $+0.019$ \\
+    \midrule
+    RNN + weight decay $10^{-3}$ & $0.445 \pm 0.017$ & $0.875 \pm 0.003$ & $0.299 \pm 0.002$ & $0.608 \pm 0.003$ \\
+    $\Delta$ (Method $-$ RNN + wd) & $+0.039$ & $+0.001$ & $+0.008$ & $+0.009$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/main_results.pdf}
+  \caption{Test results, mean $\pm$ std over 3 seeds. Y axes do not start at zero.}
+  \label{fig:main}
+\end{figure}
+
+Table~\ref{tab:main} and Figure~\ref{fig:main} give the main results.
+
+\paragraph{Mortality (headline).} FM improves on the baseline on both metrics. AUPRC rises from 0.414 to 0.483 ($+0.069$, a 17\% relative gain, about five times the baseline's seed std), and AUROC from 0.865 to 0.876. FM is also more stable across seeds (AUROC std 0.002 against 0.008). Every FM seed beats every RNN seed on AUPRC.
+
+\paragraph{Against the regularized RNN.} Weight decay alone lifts the RNN substantially ($+0.031$ AUPRC, $+0.010$ AUROC), so part of FM's gain over the course baseline is regularization. FM still beats the regularized RNN on mortality AUPRC by $+0.039$, on every seed. On AUROC the two tie ($+0.001$; FM is higher on two seeds of three). So FM's model-specific advantage is in ranking the highest-risk admissions, which is what AUPRC measures.
+
+\paragraph{Prolonged stay.} All models stay close to chance-level ranking (AUROC about 0.6; AUPRC 0.29--0.31 against a 0.21 positive rate). This confirms that, in the synthetic data, stay length is only weakly related to the codes. FM is nonetheless better than both RNN variants on both metrics and on every seed ($+0.018$ / $+0.019$ over the baseline), even though it was tuned only on mortality. We read this as a small but consistent gain on a task with little signal, not as a solved task.
+
+\section{Ablations}
+
+\begin{table}[t]
+  \caption{Required Table 2 (ablation study on mortality; test split, mean $\pm$ std over 3 seeds).}
+  \label{tab:ablation}
+  \centering
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    Model variant & AUPRC & AUROC \\
+    \midrule
+    FM (full) & $0.483 \pm 0.012$ & $0.876 \pm 0.002$ \\
+    Full w/o C1 (pairwise interactions) & $0.464 \pm 0.010$ & $0.870 \pm 0.002$ \\
+    Full w/o C2 (log counts) & $0.479 \pm 0.008$ & $0.877 \pm 0.003$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\linewidth]{figures/ablation.pdf}
+  \caption{Mortality ablations (test, mean $\pm$ std over 3 seeds).}
+  \label{fig:ablation}
+\end{figure}
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} remove each component from the full model and retrain with the same settings.
+
+\paragraph{C1 matters.} Without the pairwise interaction term, AUPRC drops by 0.019 and AUROC by 0.006. The drop holds on every seed for both metrics (AUPRC $0.496 \rightarrow 0.474$, $0.474 \rightarrow 0.456$, $0.479 \rightarrow 0.461$). This is direct evidence that code co-occurrence carries mortality signal beyond the per-type sums, consistent with the CodeAttention result that removing self-attention hurt.
+
+\paragraph{C2 does not.} Removing the log counts changes neither metric beyond seed noise ($-0.004$ AUPRC, $+0.001$ AUROC). With strong regularization the embedding sums already carry the admission size. During tuning (weaker regularization), removing counts did lower validation AUROC, so counts matter only when the model is under-regularized.
+
+\paragraph{What the variant without interactions tells us.} The variant without C1 is a regularized MLP over per-type code sums. It still beats the regularized RNN on mortality AUPRC ($0.464$ against $0.445$). The full gain over the course baseline therefore decomposes roughly into regularization (RNN $\rightarrow$ RNN + wd: $+0.031$), the bag-of-codes MLP architecture ($+0.019$) and pairwise interactions ($+0.019$).
+
+\section{Training and inference cost}
+
+\begin{table}[t]
+  \caption{Cost per run (mean over seeds and tasks, same CPU). Inference time is for the 4,500 test admissions.}
+  \label{tab:cost}
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Model & Parameters & Size (MB) & Train time (s, 10 epochs) & Inference (s, test set) \\
+    \midrule
+    Baseline (RNN) & 1,716,609 & 6.55 & 230--264 & 1.0 \\
+    RNN + weight decay & 1,716,609 & 6.55 & 509--664 & 3.8--5.1 \\
+    FM (ours) & 726,209 & 2.77 & 82 & 0.65 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+FM is both more accurate and cheaper (Table~\ref{tab:cost}). It has 2.4$\times$ fewer parameters than the RNN, because its embeddings are 64- rather than 128-dimensional and it has no GRU. It trains about 3$\times$ faster and runs inference about 1.5$\times$ faster. The interaction term costs almost nothing: the variant without it trains in 76~s against 82~s. The RNN with weight decay is 2--3$\times$ slower than the plain RNN, probably because PyTorch's Adam applies the decay to every row of the large embedding tables at each step, not only to the rows a batch uses. FM pays the same cost on smaller tables. Measured timings vary with background load (the RNN runs were on a different day), so the ratios are indicative. There is no accuracy--efficiency trade-off here: the more accurate model is also the cheaper one.
+
+\section{Robustness and interpretability}
+\label{sec:extra}
+
+\paragraph{Robustness to missing codes.} We perturb the test admissions of the seed-42 mortality checkpoints without retraining, in two ways. Random dropping removes 10\%, 30\% or 50\% of each code type's codes; every type keeps at least one code. Type dropping removes a whole code type, replacing it with an unknown token. Figure~\ref{fig:robust} shows the results.
+
+FM keeps the best AUPRC under every perturbation. At 30\% dropped its AUPRC ($0.425$) is still close to that of the unperturbed regularized RNN ($0.441$), and at 50\% it leads both RNNs ($0.339$ against $0.315$ and $0.293$). Its AUROC, however, degrades faster under heavy dropping: at 50\% it is $0.825$, against $0.832$ and $0.836$ for the RNNs. FM's features scale with admission size: the interaction term grows roughly with the square of the code count. Halving an admission therefore shifts its inputs further from the training distribution than it shifts a GRU over sums. Dropping all drugs is by far the most damaging perturbation for every model (mortality AUPRC falls to about 0.19--0.25), while dropping all diagnoses or all procedures costs much less. The signal is in the drugs. This is a single-seed stress test.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/robustness.png}
+  \caption{Robustness on mortality (seed-42 checkpoints, test split). Left: random code dropping; right: removing a whole code type.}
+  \label{fig:robust}
+\end{figure}
+
+\paragraph{Interpretability: occlusion attribution.} FM has no attention weights, so we measure each code's contribution directly. For each test admission and each code, we remove the code and record the drop in the mortality logit. The contribution includes the code's interactions with the rest of the admission. Averaged over the test set, drugs account for 78\% of the total absolute contribution, diagnoses 14\% and procedures 7\%, consistent with the type-dropping test. Among admissions that ended in death, the codes that raise predicted risk most are, in order:
+\begin{itemize}
+  \item intravenous morphine (+1.74 logit; consistent with end-of-life comfort care);
+  \item invasive mechanical ventilation and endotracheal intubation;
+  \item the vasopressors norepinephrine and phenylephrine;
+  \item septicemia;
+  \item the paralytic cisatracurium.
+\end{itemize}
+These are markers of critical illness. Among survivors, the risk-lowering codes are mostly oral, routine ward medications (warfarin, oral metoprolol, potassium chloride, docusate, zolpidem). They indicate a patient well enough to take oral drugs. The most confident false positives are survivors who received the same critical-care drugs (norepinephrine, IV morphine, intubation); the model is fooled by treatment intensity. The most confident false negatives are deaths whose codes are dominated by routine oral medications. Some attributions are surprising; for example, acute respiratory failure lowers predicted risk on average among survivors. This reflects context-dependent effects in the synthetic generator and should not be read clinically.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{Synthetic data.} Absolute metric values are not clinically meaningful, and code--outcome relations in the synthetic generator may differ from real hospitals. Clinical readings of the attribution results are illustrative only.
+  \item \textbf{One split, three seeds.} The course fixes one patient split. Our std reflects only initialization and data order, not split variance, and three seeds give a coarse estimate. The mortality AUROC difference between FM and the regularized RNN is within noise.
+  \item \textbf{Limited baseline tuning.} We tuned only weight decay for the RNN, at the value chosen for FM. A fuller search might narrow the gap.
+  \item \textbf{Prolonged stay.} FM reuses the mortality configuration, and the codes carry little signal for this task, so we make no strong claim there.
+  \item \textbf{Model scope.} FM captures second-order interactions explicitly and ignores code ontologies and admission history across visits.
+  \item \textbf{Cost measurements.} Timings come from one laptop CPU with uncontrolled background load.
+\end{itemize}
+
+\section{Data statement}
+
+This project uses only PyHealth's synthetic MIMIC-III data, the official course copy verified by SHA-256 checksums. It contains no real patients and no protected health information, and no credentialed data access was used. The CSV files were not modified; all preprocessing is in code.
+
+\section{Conclusion}
+
+For admission-level prediction from codes, where every sample is a single visit, the right structure is the set of codes and the interactions among them, not a sequence. An FM bag-of-codes model that adds an explicit pairwise interaction term to per-type code sums, with strong regularization, beats the course RNN on both tasks: by $+0.069$ AUPRC on mortality, our headline, and by a small but consistent margin on prolonged stay. It does so with 2.4$\times$ fewer parameters and 3$\times$ faster training. Two lessons generalize. First, a tuned baseline matters: regularizing the RNN explains about half of the gain, and reporting it keeps the comparison honest. Second, the interaction term is the component that carries the rest, on every seed. All code, configs, logs, checkpoints and the one-command pipeline that rebuilds every table are in the repository.
+
+\begin{thebibliography}{9}
+\bibitem{pyhealth} C.~Yang, Z.~Wu, P.~Jiang, Z.~Lin, J.~Gao, B.~Danek, and J.~Sun. PyHealth: A deep learning toolkit for healthcare applications. In \emph{KDD}, 2023.
+\bibitem{retain} E.~Choi, M.~T.~Bahadori, J.~Sun, J.~Kulas, A.~Schuetz, and W.~Stewart. RETAIN: An interpretable predictive model for healthcare using reverse time attention mechanism. In \emph{NeurIPS}, 2016.
+\bibitem{behrt} Y.~Li, S.~Rao, J.~R.~A.~Solares, A.~Hassaine, R.~Ramakrishnan, D.~Canoy, Y.~Zhu, K.~Rahimi, and G.~Salimi-Khorshidi. BEHRT: Transformer for electronic health records. \emph{Scientific Reports}, 10:7155, 2020.
+\bibitem{doctorai} E.~Choi, M.~T.~Bahadori, A.~Schuetz, W.~F.~Stewart, and J.~Sun. Doctor AI: Predicting clinical events via recurrent neural networks. In \emph{MLHC}, 2016.
+\bibitem{gram} E.~Choi, M.~T.~Bahadori, L.~Song, W.~F.~Stewart, and J.~Sun. GRAM: Graph-based attention model for healthcare representation learning. In \emph{KDD}, 2017.
+\bibitem{rendle2010fm} S.~Rendle. Factorization machines. In \emph{IEEE ICDM}, 2010.
+\bibitem{deepfm} H.~Guo, R.~Tang, Y.~Ye, Z.~Li, and X.~He. DeepFM: A factorization-machine based neural network for CTR prediction. In \emph{IJCAI}, 2017.
+\bibitem{nfm} X.~He and T.-S.~Chua. Neural factorization machines for sparse predictive analytics. In \emph{SIGIR}, 2017.
+\end{thebibliography}
+
+\end{document}

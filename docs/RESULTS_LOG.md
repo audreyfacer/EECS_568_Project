@@ -363,3 +363,40 @@ The RNN timings come from 12-08 and the rest from 12-09, under different backgro
 - **LOS is still weak for every model** (AUROC around 0.6). Codes carry little signal about length of stay.
 - **FM is cheaper:** 2.4× fewer parameters, about 3× faster training than the RNN and about 6-8× faster than the RNN with weight decay, and faster inference.
 - `output/robustness/` and `output/interpret/` still describe CodeAttention v1 (12-07). They were not re-run for FM.
+
+## 2026-12-09: Deliverables rebuilt around FM
+
+**Tables:** `aggregate.py` now follows the handout's required layout:
+- Table 1 has the columns Mortality AUPRC, Mortality AUROC, Prolonged stay AUPRC, Prolonged stay AUROC, and the rows Baseline (RNN), Our method (FM), Δ (Method − Baseline), plus the RNN + weight decay row and its Δ row.
+- Table 2 has the rows Full, w/o C1 and w/o C2, and the columns AUPRC and AUROC.
+
+**Code:**
+- `run_all.py` accepts config names, so one command trains the baseline only (`run_all.py rnn`) or the method only (`run_all.py fm fm_no_interactions fm_no_counts`).
+
+**Robustness** (`scripts/robustness.py`; RNN, RNN + wd and FM; mortality, seed-42 checkpoints, test):
+
+| Perturbation | RNN AUROC / AUPRC | RNN + wd | FM |
+|---|---|---|---|
+| none | 0.864 / 0.416 | 0.875 / 0.441 | 0.878 / 0.496 |
+| drop 10% | 0.868 / 0.398 | 0.870 / 0.413 | 0.874 / 0.466 |
+| drop 30% | 0.844 / 0.360 | 0.857 / 0.372 | 0.852 / 0.425 |
+| drop 50% | 0.836 / 0.293 | 0.832 / 0.315 | 0.825 / 0.339 |
+| no diagnoses | 0.872 / 0.400 | 0.874 / 0.430 | 0.875 / 0.471 |
+| no procedures | 0.837 / 0.383 | 0.858 / 0.440 | 0.858 / 0.470 |
+| no drugs | 0.766 / 0.190 | 0.792 / 0.227 | 0.786 / 0.248 |
+
+- FM has the best AUPRC under every perturbation.
+- FM's AUROC degrades fastest at 50% dropped. Its interaction features scale with admission size, so heavy dropping shifts its inputs most.
+
+**Interpretability:** `scripts/interpret.py` was rewritten from CodeAttention attention to FM occlusion attribution, saved to `output/interpret/interpret.md`. The contribution of a code is the drop in the logit when that code is removed. Code descriptions come from PyHealth's `InnerMap`.
+- Drugs account for 78% of absolute contribution, diagnoses 14% and procedures 7%.
+- Risk-raising codes in deaths: IV morphine (+1.74), mechanical ventilation, intubation, norepinephrine, phenylephrine and septicemia.
+- Risk-lowering codes in survivors: routine oral drugs.
+- Confident false positives are survivors who received critical-care drugs.
+
+**Figures:** `scripts/figures.py` writes `report/figures/main_results`, `ablation` and `loss_curves`. `robustness.png` is copied from `output/robustness/`.
+- The `rnn` `log.txt` files hold two runs, from 12-07 and 12-08. The loss curves use the last 10 epochs, which belong to the reported 12-08 run.
+
+**Report:** a draft in `report/main.tex`, to be uploaded with `figures/` into the NeurIPS 2024 Overleaf template. It has not been compiled locally because no LaTeX is installed here; the estimated length is 8-9 pages.
+
+**Presentation:** `docs/PRESENTATIONPLAN.md` is rewritten around FM (9 slides, about 9:15). The earlier plans are archived verbatim at the end of the file.

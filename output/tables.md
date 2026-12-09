@@ -1,43 +1,43 @@
 
 ### Table 1
 
-| Model | Mortality AUROC | Mortality AUPRC | LOS AUROC | LOS AUPRC |
+| Model | Mortality AUPRC | Mortality AUROC | Prolonged stay AUPRC | Prolonged stay AUROC |
 |---|---|---|---|---|
-| RNN | 0.865 ± 0.008 (n=3) | 0.414 ± 0.013 (n=3) | 0.598 ± 0.007 (n=3) | 0.289 ± 0.005 (n=3) |
-| RNN + weight decay | 0.875 ± 0.003 (n=3) | 0.445 ± 0.017 (n=3) | 0.608 ± 0.003 (n=3) | 0.299 ± 0.002 (n=3) |
-| FM | 0.876 ± 0.002 (n=3) | 0.483 ± 0.012 (n=3) | 0.618 ± 0.002 (n=3) | 0.306 ± 0.002 (n=3) |
-| Δ (FM - RNN) | +0.011 | +0.069 | +0.019 | +0.018 |
-| Δ (FM - RNN + weight decay) | +0.001 | +0.039 | +0.009 | +0.008 |
+| Baseline (RNN) | 0.414 ± 0.013 (n=3) | 0.865 ± 0.008 (n=3) | 0.289 ± 0.005 (n=3) | 0.598 ± 0.007 (n=3) |
+| RNN + weight decay | 0.445 ± 0.017 (n=3) | 0.875 ± 0.003 (n=3) | 0.299 ± 0.002 (n=3) | 0.608 ± 0.003 (n=3) |
+| Our method (FM) | 0.483 ± 0.012 (n=3) | 0.876 ± 0.002 (n=3) | 0.306 ± 0.002 (n=3) | 0.618 ± 0.002 (n=3) |
+| Δ (Method − Baseline) | +0.069 | +0.011 | +0.018 | +0.019 |
+| Δ (Method − RNN + weight decay) | +0.039 | +0.001 | +0.008 | +0.009 |
 
 % Table 1
 \begin{tabular}{lcccc}
 \hline
-Model & Mortality AUROC & Mortality AUPRC & LOS AUROC & LOS AUPRC \\
+Model & Mortality AUPRC & Mortality AUROC & Prolonged stay AUPRC & Prolonged stay AUROC \\
 \hline
-RNN & 0.865 $\pm$ 0.008 (n=3) & 0.414 $\pm$ 0.013 (n=3) & 0.598 $\pm$ 0.007 (n=3) & 0.289 $\pm$ 0.005 (n=3) \\
-RNN + weight decay & 0.875 $\pm$ 0.003 (n=3) & 0.445 $\pm$ 0.017 (n=3) & 0.608 $\pm$ 0.003 (n=3) & 0.299 $\pm$ 0.002 (n=3) \\
-FM & 0.876 $\pm$ 0.002 (n=3) & 0.483 $\pm$ 0.012 (n=3) & 0.618 $\pm$ 0.002 (n=3) & 0.306 $\pm$ 0.002 (n=3) \\
-$\Delta$ (FM - RNN) & +0.011 & +0.069 & +0.019 & +0.018 \\
-$\Delta$ (FM - RNN + weight decay) & +0.001 & +0.039 & +0.009 & +0.008 \\
+Baseline (RNN) & 0.414 $\pm$ 0.013 (n=3) & 0.865 $\pm$ 0.008 (n=3) & 0.289 $\pm$ 0.005 (n=3) & 0.598 $\pm$ 0.007 (n=3) \\
+RNN + weight decay & 0.445 $\pm$ 0.017 (n=3) & 0.875 $\pm$ 0.003 (n=3) & 0.299 $\pm$ 0.002 (n=3) & 0.608 $\pm$ 0.003 (n=3) \\
+Our method (FM) & 0.483 $\pm$ 0.012 (n=3) & 0.876 $\pm$ 0.002 (n=3) & 0.306 $\pm$ 0.002 (n=3) & 0.618 $\pm$ 0.002 (n=3) \\
+$\Delta$ (Method − Baseline) & +0.069 & +0.011 & +0.018 & +0.019 \\
+$\Delta$ (Method − RNN + weight decay) & +0.039 & +0.001 & +0.008 & +0.009 \\
 \hline
 \end{tabular}
 
 ### Table 2 (mortality ablations)
 
-| Variant | AUROC | AUPRC |
+| Model variant | AUPRC | AUROC |
 |---|---|---|
-| fm | 0.876 ± 0.002 (n=3) | 0.483 ± 0.012 (n=3) |
-| fm_no_interactions | 0.870 ± 0.002 (n=3) | 0.464 ± 0.010 (n=3) |
-| fm_no_counts | 0.877 ± 0.003 (n=3) | 0.479 ± 0.008 (n=3) |
+| FM (full) | 0.483 ± 0.012 (n=3) | 0.876 ± 0.002 (n=3) |
+| FM w/o pairwise interactions | 0.464 ± 0.010 (n=3) | 0.870 ± 0.002 (n=3) |
+| FM w/o log counts | 0.479 ± 0.008 (n=3) | 0.877 ± 0.003 (n=3) |
 
 % Table 2 (mortality ablations)
 \begin{tabular}{lcc}
 \hline
-Variant & AUROC & AUPRC \\
+Model variant & AUPRC & AUROC \\
 \hline
-fm & 0.876 $\pm$ 0.002 (n=3) & 0.483 $\pm$ 0.012 (n=3) \\
-fm\_no\_interactions & 0.870 $\pm$ 0.002 (n=3) & 0.464 $\pm$ 0.010 (n=3) \\
-fm\_no\_counts & 0.877 $\pm$ 0.003 (n=3) & 0.479 $\pm$ 0.008 (n=3) \\
+FM (full) & 0.483 $\pm$ 0.012 (n=3) & 0.876 $\pm$ 0.002 (n=3) \\
+FM w/o pairwise interactions & 0.464 $\pm$ 0.010 (n=3) & 0.870 $\pm$ 0.002 (n=3) \\
+FM w/o log counts & 0.479 $\pm$ 0.008 (n=3) & 0.877 $\pm$ 0.003 (n=3) \\
 \hline
 \end{tabular}
 

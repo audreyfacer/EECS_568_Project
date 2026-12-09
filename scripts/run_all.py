@@ -13,10 +13,13 @@ SEEDS = (42, 43, 44)
 ap = argparse.ArgumentParser()
 ap.add_argument("--output", default="./output")
 ap.add_argument("--dry-run", action="store_true")
+ap.add_argument("configs", nargs="*", help="only run these config names, e.g. rnn or fm fm_no_interactions fm_no_counts")
 args = ap.parse_args()
 
 runs = []
 for cfg, task in JOBS:
+    if args.configs and cfg not in args.configs:
+        continue
     path = ROOT / "configs" / f"{cfg}.json"
     name = json.loads(path.read_text())["name"]
     for seed in SEEDS:
