@@ -175,6 +175,8 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 
 # Archive: earlier plans (superseded, kept for reference)
 
+References below to `UPDATEDPLAN.md`, `PROJECTPLAN.md` and `ROADMAP.md` point to planning docs removed on 2026-12-09; they remain in git history.
+
 ## Round 1 plan (CodeAttention) and Round 2 addendum
 
 8–10 minutes, 7 slides, all four members present. Flow required by the course: Motivation → Method → Results → Takeaways.
