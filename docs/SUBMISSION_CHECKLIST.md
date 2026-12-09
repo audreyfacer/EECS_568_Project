@@ -21,7 +21,7 @@ Checked against the course handout (`docs/Course Project - Health Prediction on 
 
 | Requirement | Where | Status |
 |---|---|---|
-| Clear architecture description | report §4 (equations, components C1 and C2), slide 4 | done |
+| Clear architecture description | report §4 (equations, components C1 and C2), slide 5 | done |
 | Justified design choices | report §4 "Why these choices", tuning table §5 | done |
 | "Pick one direction": attention, RETAIN, or graph over code co-occurrence | FM pairwise interactions are framed as a factorized code co-occurrence graph (report §1 and §4). CodeAttention (the attention direction) is reported as a negative result | **risk**: FM is not literally one of the three listed examples. The framing is honest and documented. Ask Chen Chen if unsure |
 | Hyperparameters chosen on validation only | `--no-test` tuning, `docs/RESULTS_LOG.md` | done |
@@ -50,8 +50,8 @@ Checked against the course handout (`docs/Course Project - Health Prediction on 
 
 | Requirement | Where | Status |
 |---|---|---|
-| Motivation → Method → Results → Takeaways, 8-10 min | `docs/PRESENTATIONPLAN.md`, 9 slides, about 9:15 | done (outline) |
-| Key tables and at least one insight | slides 6-8 | done (outline) |
+| Motivation → Method → Results → Takeaways, 8-10 min | `docs/PRESENTATIONPLAN.md`, 10 slides, about 9:30, including the first model (CodeAttention) on slide 4 | done (outline) |
+| Key tables and at least one insight | slides 7-9 | done (outline) |
 | Every member presents | speaker column | **todo**: assign real names, build the slides, rehearse |
 
 ## Extra credit (up to +10)

@@ -1,7 +1,7 @@
 # Presentation Plan (final: FM bag-of-codes)
 
 **Format:**
-- 8–10 minutes, 9 slides, target 9 min 15 s.
+- 8–10 minutes, 10 slides, target 9 min 30 s.
 - Every member presents.
 - The course requires the flow Motivation → Method → Results → Takeaways, and the key tables plus at least one insight.
 
@@ -16,12 +16,13 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 | 1 | Predicting outcomes from admission codes | Motivation | Member 1 | 0:45 |
 | 2 | Data and task | Motivation | Member 1 | 1:00 |
 | 3 | The challenge: one visit per sample | Method | Member 2 | 1:00 |
-| 4 | Our method: FM bag-of-codes | Method | Member 2 | 1:30 |
-| 5 | Experimental setup and overfitting | Results | Member 3 | 0:45 |
-| 6 | Main results (Table 1) | Results | Member 3 | 1:30 |
-| 7 | Ablations and cost (Table 2) | Results | Member 4 | 1:00 |
-| 8 | Insight: what drives predictions | Results | Member 4 | 1:00 |
-| 9 | Takeaways and limitations | Takeaways | Member 4 | 0:45 |
+| 4 | First attempt: CodeAttention | Method | Member 2 | 0:45 |
+| 5 | Our method: FM bag-of-codes | Method | Member 2 | 1:30 |
+| 6 | Experimental setup and overfitting | Results | Member 3 | 0:30 |
+| 7 | Main results (Table 1) | Results | Member 3 | 1:30 |
+| 8 | Ablations and cost (Table 2) | Results | Member 4 | 1:00 |
+| 9 | Insight: what drives predictions | Results | Member 4 | 0:45 |
+| 10 | Takeaways and limitations | Takeaways | Member 4 | 0:45 |
 
 ---
 
@@ -65,9 +66,32 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 - **Existing methods** (RETAIN, BEHRT-style Transformers) are built for sequences of visits. Here their sequence has length 1.
 - **The useful structure is among the codes inside the admission**, and code combinations carry meaning (for example, vasopressors + sepsis).
 - **Visual:** a diagram of codes → sum per type → GRU (1 step) → output, with "sequence length = 1" highlighted.
-- **Speaker note:** we first tried a Transformer over codes (CodeAttention). It tied the RNN at high cost; this taught us that interactions matter but need a cheaper, better-regularized form.
+- **Speaker note:** this motivates both of our models: first attention over codes (next slide), then FM.
 
-## Slide 4: Our method: FM bag-of-codes (Method)
+## Slide 4: First attempt: CodeAttention (Method)
+
+- **Idea:** attention over the **codes inside the admission**, not over visits.
+- **Visual:** the architecture diagram (from the archived Round 1 plan below):
+  ```
+  codes (dx + proc + drug) → embeddings → Transformer encoder (self-attention, no positional encoding)
+    → attention pooling (weight per code) → linear → probability
+  ```
+- **Result:** a tie with the RNN, not a win.
+
+  | Test, 3 seeds | Mortality AUPRC | Mortality AUROC |
+  |---|---|---|
+  | Baseline (RNN) | 0.414 ± 0.013 | 0.865 ± 0.008 |
+  | CodeAttention | 0.401 ± 0.015 | 0.866 ± 0.007 |
+
+  - Prolonged stay: AUROC 0.593 ± 0.003, AUPRC 0.280 ± 0.003, also below the RNN.
+  - A revised version (drug codes kept first, weight decay 1e-4) still fell below the RNN on validation over 3 seeds, so we did not run it on test.
+- **What it taught us** (CodeAttention ablation, test):
+  - Removing self-attention dropped AUPRC 0.401 → 0.271, so **code interactions carry signal**.
+  - Attention is quadratic in codes, and an admission can have up to 352. The model was slow and overfit.
+- **Transition line:** "We kept the interactions and dropped the attention." This leads to FM.
+- **Sources:** `docs/PROJECTPLAN.md` (design), `docs/UPDATEDPLAN.md` (fixes we tried), `docs/RESULTS_LOG.md` (Waves 2-3, Round 2 Steps A-B), `models/code_attention.py`.
+
+## Slide 5: Our method: FM bag-of-codes (Method)
 
 - **Visual:** architecture diagram:
   ```
@@ -83,7 +107,7 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 - **Small:** 0.73M parameters, against 1.72M for the RNN.
 - **Speaker note:** the formula computes all pairs in O(n·d), and a unit test checks it against brute force.
 
-## Slide 5: Experimental setup and overfitting (Results)
+## Slide 6: Experimental setup and overfitting (Results)
 
 - **Protocol:**
   - fixed patient split (seed 42);
@@ -96,7 +120,7 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
   - weight decay closes the gap for both the RNN and FM.
 - **Fairness:** we also gave the RNN the same weight decay and report it as an extra row.
 
-## Slide 6: Main results (Table 1) (Results)
+## Slide 7: Main results (Table 1) (Results)
 
 - **Visual:** Table 1, plus `report/figures/main_results.png`:
 
@@ -112,7 +136,7 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 - **A fair baseline:** weight decay alone gives the RNN +0.031. FM still adds +0.039 AUPRC on every seed. On AUROC the two tie.
 - **Prolonged stay:** weak signal for every model (AUROC about 0.6), but FM gains a small amount on every seed. This is an honest near-null result.
 
-## Slide 7: Ablations and cost (Table 2) (Results)
+## Slide 8: Ablations and cost (Table 2) (Results)
 
 - **Visual:** Table 2, plus `report/figures/ablation.png`:
 
@@ -131,7 +155,7 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
   - inference is about 1.5× faster.
   - There is no accuracy-versus-efficiency trade-off: the better model is also cheaper.
 
-## Slide 8: Insight: what drives predictions (Results, extra credit)
+## Slide 9: Insight: what drives predictions (Results, extra credit)
 
 - **Insight (occlusion attribution):** drugs carry 78% of the model's evidence.
   - Top risk-raising codes in deaths: IV morphine, mechanical ventilation and intubation, the vasopressors norepinephrine and phenylephrine, septicemia. These are markers of critical illness and comfort care.
@@ -143,13 +167,13 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
   - FM's AUROC degrades faster at 50% dropped.
 - **Source:** `output/interpret/interpret.md`. Remind the audience that the data is synthetic, so this is not a clinical claim.
 
-## Slide 9: Takeaways and limitations (Takeaways)
+## Slide 10: Takeaways and limitations (Takeaways)
 
 - **Takeaways:**
   - For single-admission data, model the **set of codes and their pairwise interactions**, not a sequence.
   - FM beats the course baseline on both tasks, with the headline gain on mortality AUPRC (+0.069). It is smaller and faster.
   - Always tune the baseline too: weight decay explains about half of the gain, and the interactions carry the rest.
-  - Negative result: self-attention over codes did not beat the baseline.
+  - Negative result: our first model, CodeAttention (self-attention over codes), tied the baseline. Its ablation showed that interactions matter, which led to FM.
 - **Limitations:**
   - synthetic data;
   - one fixed split with 3 seeds;
@@ -162,10 +186,10 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 ## Preparation checklist
 
 - [ ] Build the slides from this outline, in one consistent template, with the slide number and speaker name on each slide.
-- [ ] Slide 3: a baseline diagram. Slide 4: an FM architecture diagram, reusing the ASCII layout above.
+- [ ] Slide 3: a baseline diagram. Slide 4: a CodeAttention diagram. Slide 5: an FM architecture diagram. Reuse the ASCII layouts above.
 - [ ] Drop in figures from `report/figures/`: `loss_curves`, `main_results`, `ablation` and `robustness`.
 - [ ] Copy Tables 1 and 2 exactly from `output/tables.md`.
-- [ ] Timed rehearsal with all four members. Aim for 9:15; slides 5 and 8 can shrink if the talk runs long.
+- [ ] Timed rehearsal with all four members. Aim for 9:30; slides 6 and 9 can shrink if the talk runs long.
 - [ ] Prepare backup answers:
   - Why not RETAIN or a Transformer? The sequence has length 1. CodeAttention tied the RNN at higher cost, and RETAIN scored 0.826 val AUROC.
   - Is the gain just regularization? No: FM beats RNN + wd by +0.039 AUPRC on every seed.
@@ -175,7 +199,7 @@ The archive at the end keeps the earlier CodeAttention plans for reference. Do n
 
 # Archive: earlier plans (superseded, kept for reference)
 
-References below to `UPDATEDPLAN.md`, `PROJECTPLAN.md` and `ROADMAP.md` point to planning docs removed on 2026-12-09; they remain in git history.
+`PROJECTPLAN.md` and `UPDATEDPLAN.md` are kept in `docs/` as the CodeAttention design record (slide 4). `ROADMAP.md` was removed on 2026-12-09 and remains in git history.
 
 ## Round 1 plan (CodeAttention) and Round 2 addendum
 
